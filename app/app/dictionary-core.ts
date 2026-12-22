@@ -161,7 +161,7 @@ export function coreDictionaryEntry(
     antonyms: antonyms.map(withZhLabel),
     examples: examples.map((ex) => {
       const tr = zhFor(ex);
-      return tr ? { sentence: ex, translation_zh: tr } : ex;
+      return tr ? { text: ex, sentence: ex, translation_zh: tr } : ex;
     }),
     phrases: phraseEntries.map((item) => item.word),
     phrase_entries: phraseEntries,

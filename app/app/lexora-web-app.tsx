@@ -138,11 +138,14 @@ function list(value: unknown): string[] {
           word?: string;
           phrase?: string;
           text?: string;
+          sentence?: string;
           translation_zh?: string;
           definition_zh?: string;
           meaning_zh?: string;
         };
-        const term = String(object.word || object.phrase || object.text || "");
+        const term = String(
+          object.word || object.phrase || object.text || object.sentence || "",
+        );
         const translation = String(
           object.translation_zh ||
             object.definition_zh ||
@@ -1451,7 +1454,15 @@ async function withChineseDisplaySenses(entry: DictionaryEntry) {
   const missingRelations = relationRows.filter(
     (item) => !hasChinese(item.translation),
   );
-  if (requests.length === 0 && missingRelations.length === 0) {
+  const exampleRows = list(entry.examples);
+  const missingExampleIndexes = exampleRows
+    .map((line, index) => (hasChinese(line) ? -1 : index))
+    .filter((index) => index >= 0);
+  if (
+    requests.length === 0 &&
+    missingRelations.length === 0 &&
+    missingExampleIndexes.length === 0
+  ) {
     return {
       ...entry,
       display_senses: senses,
@@ -1460,14 +1471,20 @@ async function withChineseDisplaySenses(entry: DictionaryEntry) {
       display_antonyms: antonyms,
     };
   }
-  const [translations, relationTranslations] = await Promise.all([
-    requests.length
-      ? resolvedChineseTranslations(requests.map((item) => item.text))
-      : Promise.resolve([]),
-    missingRelations.length
-      ? resolvedChineseTranslations(missingRelations.map((item) => item.word))
-      : Promise.resolve([]),
-  ]);
+  const [translations, relationTranslations, exampleTranslations] =
+    await Promise.all([
+      requests.length
+        ? resolvedChineseTranslations(requests.map((item) => item.text))
+        : Promise.resolve([]),
+      missingRelations.length
+        ? resolvedChineseTranslations(missingRelations.map((item) => item.word))
+        : Promise.resolve([]),
+      missingExampleIndexes.length
+        ? resolvedChineseTranslations(
+            missingExampleIndexes.map((index) => exampleRows[index]),
+          )
+        : Promise.resolve([]),
+    ]);
   const enriched = senses.map((sense) => ({
     ...sense,
     definitions: [...sense.definitions],
@@ -1485,8 +1502,19 @@ async function withChineseDisplaySenses(entry: DictionaryEntry) {
     const translation = readableText(relationTranslations[index]);
     if (hasChinese(translation)) item.translation = translation;
   });
+  const enrichedExamples = [...(entry.examples || [])];
+  missingExampleIndexes.forEach((exampleIdx, i) => {
+    const zh = readableText(exampleTranslations[i]);
+    if (hasChinese(zh)) {
+      enrichedExamples[exampleIdx] = {
+        text: exampleRows[exampleIdx],
+        translation_zh: zh,
+      };
+    }
+  });
   return {
     ...entry,
+    examples: enrichedExamples,
     display_senses: enriched,
     display_related: related,
     display_synonyms: synonyms,
@@ -1631,17 +1659,29 @@ function TextList({
     <section>
       <h3>{title}</h3>
       <div className={styles.textList}>
-        {values.slice(0, 8).map((value) => (
-          <p key={value}>
-            {parts(value).map((part, index) =>
-              part.toLowerCase() === highlight.toLowerCase() ? (
-                <strong key={index}>{part}</strong>
-              ) : (
-                part
-              ),
-            )}
-          </p>
-        ))}
+        {values.slice(0, 8).map((value) => {
+          const splitIndex = value.indexOf(" — ");
+          const primary =
+            splitIndex >= 0 ? value.slice(0, splitIndex) : value;
+          const secondary =
+            splitIndex >= 0 ? value.slice(splitIndex + 3) : "";
+          return (
+            <p key={value}>
+              {parts(primary).map((part, index) =>
+                part.toLowerCase() === highlight.toLowerCase() ? (
+                  <strong key={index}>{part}</strong>
+                ) : (
+                  part
+                ),
+              )}
+              {secondary && (
+                <span className={styles.zh} style={{ display: "block", marginTop: 4 }}>
+                  {secondary}
+                </span>
+              )}
+            </p>
+          );
+        })}
       </div>
     </section>
   );
