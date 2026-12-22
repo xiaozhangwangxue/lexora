@@ -833,6 +833,33 @@ function SearchView({
   const [showSuggestions, setShowSuggestions] = useState(false);
   const timer = useRef<number | null>(null);
   const activeSearch = useRef(0);
+  const prefetchCache = useRef(new Map<string, Promise<DictionaryEntry | null>>());
+
+  const fetchFullEntry = useCallback((term: string) => {
+    const existing = prefetchCache.current.get(term);
+    if (existing) return existing;
+    const promise = fetchJsonWithRetry<unknown>(
+      `/api/dictionary/full?term=${encodeURIComponent(term)}`,
+      {},
+      1,
+      3_500,
+    )
+      .then((payload) => coreDictionaryEntry(payload, term))
+      .catch(() => null);
+    if (prefetchCache.current.size >= 40) {
+      const oldest = prefetchCache.current.keys().next().value;
+      if (oldest) prefetchCache.current.delete(oldest);
+    }
+    prefetchCache.current.set(term, promise);
+    return promise;
+  }, []);
+
+  // Pre-warm TLS/HTTP2 connection to Lexora edge on mount for Mainland China
+  useEffect(() => {
+    fetch("/api/dictionary/core?term=a", { cache: "force-cache" }).catch(
+      () => undefined,
+    );
+  }, []);
   const searched = useMemo(
     () =>
       searches
@@ -861,14 +888,20 @@ function SearchView({
       fetchJsonWithRetry<Suggestion[]>(path, {}, 1, 2_500)
         .then((values) => {
           if (cancelled) return;
-          setSuggestions(
-            values
-              .filter(
-                (item) =>
-                  item.word && !searched.some((old) => old.word === item.word),
-              )
-              .slice(0, 8),
-          );
+          const next = values
+            .filter(
+              (item) =>
+                item.word && !searched.some((old) => old.word === item.word),
+            )
+            .slice(0, 8);
+          setSuggestions(next);
+          // Silently prefetch top 2 suggestions so clicking/pressing Enter is instant
+          for (const candidate of next.slice(0, 2)) {
+            const w = candidate.word.trim().toLowerCase();
+            if (w && !prefetchCache.current.has(w)) {
+              void fetchFullEntry(w);
+            }
+          }
         })
         .catch(() => {
           if (!cancelled) setSuggestions([]);
@@ -927,13 +960,7 @@ function SearchView({
         logEvent("offline-lookup", { term: normalized });
         return;
       }
-      const cloudLookup = fetchJsonWithRetry<unknown>(
-        `/api/dictionary/full?term=${encodeURIComponent(normalized)}`,
-        {},
-        1,
-        3_500,
-      ).then((payload) => {
-        const result = coreDictionaryEntry(payload, normalized);
+      const cloudLookup = fetchFullEntry(normalized).then((result) => {
         if (!result) throw new Error(`没有找到“${normalized}”的可靠释义`);
         return result;
       });

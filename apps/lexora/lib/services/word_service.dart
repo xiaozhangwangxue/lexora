@@ -1723,7 +1723,8 @@ class WordService {
             );
           }
         }
-        final edgeResponse = await _firstSuccessfulEdgeGet(
+        final directYoudao = _fetchYoudaoDirect(word);
+        final edgeFuture = _firstSuccessfulEdgeGet(
           [
             Uri.https('lexora.12323456.xyz', '/api/dictionary/full', {
               'term': word,
@@ -1733,6 +1734,32 @@ class WordService {
           operation: 'edge-full',
           term: word,
         );
+        // Race Mainland-friendly domestic Youdao bilingual API (~40-100ms in
+        // Mainland China) against the Cloudflare edge aggregator so Chinese
+        // users get complete bilingual definitions + examples in <200ms even
+        // without VPN, while keeping full Cloudflare fallback globally.
+        final youdaoResponses = await directYoudao;
+        if (youdaoResponses != null &&
+            _responsesContainDefinition(word, youdaoResponses)) {
+          responses = youdaoResponses;
+          DeveloperLogService.instance.log(
+            'search.sources.presented',
+            data: {
+              'term': word,
+              'source': 'youdao-direct-cn',
+              'durationMs': stopwatch.elapsedMilliseconds,
+              'availableProviders': responses
+                  .where((response) => response?.statusCode == 200)
+                  .length,
+            },
+          );
+          if (_retainedLookupKey == null ||
+              _retainedLookupKey!.endsWith('|$word')) {
+            _sourceCache[word] = responses;
+          }
+          return responses;
+        }
+        final edgeResponse = await edgeFuture;
         if (edgeResponse?.statusCode == 404) {
           responses = await _legacyDirectSources(word);
         } else if (edgeResponse?.statusCode != 200) {
@@ -2109,6 +2136,205 @@ class WordService {
           )
           .where((item) => item.$1.isNotEmpty && item.$2.isNotEmpty)
           .toList(growable: false);
+
+  Future<List<http.Response?>?> _fetchYoudaoDirect(String word) async {
+    try {
+      final uri = Uri.https('dict.youdao.com', '/jsonapi', {'q': word});
+      final response = await _client
+          .get(
+            uri,
+            headers: const {
+              'accept': 'application/json',
+              'user-agent': 'Mozilla/5.0 Lexora/4',
+            },
+          )
+          .timeout(const Duration(milliseconds: 520));
+      if (response.statusCode != 200) return null;
+      final payload = _decodeJson(response);
+      if (payload is! Map<String, dynamic>) return null;
+      return _sourceResponsesFromYoudao(word, payload);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _normalizeYoudaoPos(String raw) {
+    final s = raw.trim().toLowerCase().replaceAll(RegExp(r'\.+$'), '');
+    switch (s) {
+      case 'n':
+      case 'noun':
+        return 'noun';
+      case 'v':
+      case 'vt':
+      case 'vi':
+      case 'verb':
+        return 'verb';
+      case 'adj':
+      case 'a':
+      case 'adjective':
+        return 'adjective';
+      case 'adv':
+      case 'adverb':
+        return 'adverb';
+      case 'prep':
+      case 'preposition':
+        return 'preposition';
+      case 'conj':
+      case 'conjunction':
+        return 'conjunction';
+      case 'pron':
+      case 'pronoun':
+        return 'pronoun';
+      case 'interj':
+      case 'int':
+      case 'interjection':
+        return 'interjection';
+      default:
+        return s.isEmpty ? 'definition' : s;
+    }
+  }
+
+  List<http.Response?>? _sourceResponsesFromYoudao(
+    String word,
+    Map<String, dynamic> payload,
+  ) {
+    final ec = payload['ec'] as Map<String, dynamic>?;
+    final ecWords = ec?['word'] as List?;
+    final ecWord = (ecWords != null && ecWords.isNotEmpty)
+        ? ecWords.first as Map<String, dynamic>?
+        : null;
+    final usPhone = (ecWord?['usphone']?.toString() ?? '').trim();
+    final ukPhone = (ecWord?['ukphone']?.toString() ?? '').trim();
+
+    final posZhMap = <String, String>{};
+    final allZhLines = <String>[];
+    for (final item in (ecWord?['trs'] as List? ?? const [])) {
+      final trList = (item as Map<String, dynamic>?)?['tr'] as List? ?? const [];
+      for (final tr in trList) {
+        final iVal =
+            ((tr as Map<String, dynamic>?)?['l'] as Map<String, dynamic>?)?['i'];
+        final line = iVal is List
+            ? iVal.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).join(' ')
+            : (iVal?.toString() ?? '').trim();
+        if (line.isEmpty) continue;
+        allZhLines.add(line);
+        final match = RegExp(r'^([a-z]+)\.\s*(.+)$', caseSensitive: false)
+            .firstMatch(line);
+        if (match != null) {
+          final pos = _normalizeYoudaoPos(match.group(1)!);
+          final body = match.group(2)!.trim();
+          if (body.isNotEmpty) posZhMap.putIfAbsent(pos, () => body);
+        }
+      }
+    }
+
+    final bilingualExamples = <(String, String)>[];
+    final blng = payload['blng_sents_part'] as Map<String, dynamic>?;
+    for (final pair in (blng?['sentence-pair'] as List? ?? const []).take(3)) {
+      if (pair is! Map<String, dynamic>) continue;
+      final en = (pair['sentence']?.toString() ?? '').trim();
+      final zh = (pair['sentence-translation']?.toString() ?? '').trim();
+      if (en.isNotEmpty && zh.isNotEmpty) {
+        bilingualExamples.add((en, zh));
+        _translationCache[en] = zh;
+      }
+    }
+
+    final synoByPos = <String, List<String>>{};
+    final synoSection = payload['syno'] as Map<String, dynamic>?;
+    for (final item in (synoSection?['synos'] as List? ?? const [])) {
+      if (item is! Map<String, dynamic>) continue;
+      final s = (item['syno'] as Map<String, dynamic>?) ?? item;
+      final pos = _normalizeYoudaoPos(s['pos']?.toString() ?? '');
+      final tran = (s['tran']?.toString() ?? '').trim();
+      final ws = (s['ws'] as List? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map((e) => (e['w']?.toString() ?? '').trim())
+          .where((e) => e.isNotEmpty)
+          .toList(growable: false);
+      if (ws.isNotEmpty) {
+        synoByPos.putIfAbsent(pos, () => []).addAll(ws);
+        if (tran.isNotEmpty) {
+          for (final w in ws) {
+            _translationCache.putIfAbsent(w, () => tran);
+          }
+        }
+      }
+    }
+
+    final ee = payload['ee'] as Map<String, dynamic>?;
+    final eeWord = ee?['word'] as Map<String, dynamic>?;
+    final eeTrs = eeWord?['trs'] as List? ?? const [];
+    final meanings = <Map<String, dynamic>>[];
+    var exampleCursor = 0;
+    for (final group in eeTrs.take(6)) {
+      if (group is! Map<String, dynamic>) continue;
+      final pos = _normalizeYoudaoPos(group['pos']?.toString() ?? '');
+      final definitions = <Map<String, dynamic>>[];
+      final groupSyns = <String>[...(synoByPos[pos] ?? const [])];
+      final posZh = posZhMap[pos] ?? (allZhLines.isNotEmpty ? allZhLines.first : '');
+      for (final tr in (group['tr'] as List? ?? const []).take(3)) {
+        if (tr is! Map<String, dynamic>) continue;
+        final rawDef = (tr['l'] as Map<String, dynamic>?)?['i'];
+        final defText = (rawDef is List
+                ? rawDef.map((e) => e.toString().trim()).join(' ')
+                : (rawDef?.toString() ?? ''))
+            .trim();
+        if (defText.isEmpty) continue;
+        if (posZh.isNotEmpty) _translationCache.putIfAbsent(defText, () => posZh);
+        final defMap = <String, dynamic>{'definition': defText};
+        if (exampleCursor < bilingualExamples.length) {
+          defMap['example'] = bilingualExamples[exampleCursor++].$1;
+        }
+        definitions.add(defMap);
+        for (final sw in (tr['similar-words'] as List? ?? const [])) {
+          final w = ((sw as Map<String, dynamic>?)?['similar']?.toString() ?? '').trim();
+          if (w.isNotEmpty && !groupSyns.contains(w)) {
+            groupSyns.add(w);
+            if (posZh.isNotEmpty) _translationCache.putIfAbsent(w, () => posZh);
+          }
+        }
+      }
+      if (definitions.isNotEmpty) {
+        meanings.add({
+          'partOfSpeech': pos,
+          'definitions': definitions,
+          'synonyms': groupSyns.take(6).toList(growable: false),
+          'antonyms': <String>[],
+        });
+      }
+    }
+
+    if (meanings.isEmpty) return null;
+    final phonetics = <Map<String, dynamic>>[
+      if (usPhone.isNotEmpty)
+        {
+          'text': '/$usPhone/',
+          'audio': 'https://dict.youdao.com/dictvoice?audio=${Uri.encodeComponent(word)}&type=2&-us',
+        },
+      if (ukPhone.isNotEmpty)
+        {
+          'text': '/$ukPhone/',
+          'audio': 'https://dict.youdao.com/dictvoice?audio=${Uri.encodeComponent(word)}&type=1&-uk',
+        },
+    ];
+    final dictPayload = [
+      {
+        'word': word,
+        'phonetic': usPhone.isNotEmpty
+            ? '/$usPhone/'
+            : (ukPhone.isNotEmpty ? '/$ukPhone/' : ''),
+        'phonetics': phonetics,
+        'meanings': meanings,
+      },
+    ];
+    http.Response encoded(Object value) => http.Response(
+          jsonEncode(value),
+          200,
+          headers: const {'content-type': 'application/json; charset=utf-8'},
+        );
+    return [encoded(dictPayload), null, null, null, null];
+  }
 
   void _ingestEdgeTranslations(Map<String, dynamic> payload) {
     final inlineTranslations = payload['translations'];
