@@ -63,6 +63,8 @@ export function coreDictionaryEntry(
     exactRows.find((item) => text(item.word).toLowerCase() === normalized) ??
     exactRows[0] ??
     {};
+  const inlineTranslations = record(source.translations);
+  const zhFor = (raw: string) => text(inlineTranslations[raw.trim()]);
   const meanings = rows(dictionary.meanings);
   const senses = meanings
     .map((meaning) => {
@@ -70,10 +72,11 @@ export function coreDictionaryEntry(
         .map((item) => text(item.definition))
         .filter(Boolean)
         .slice(0, 3);
+      const defsZh = definitions.map((def) => zhFor(def));
       return {
         part_of_speech: text(meaning.partOfSpeech),
         definitions,
-        definitions_zh: [],
+        definitions_zh: defsZh.some(Boolean) ? defsZh : [],
       };
     })
     .filter((sense) => sense.definitions.length > 0);
@@ -82,7 +85,7 @@ export function coreDictionaryEntry(
     senses.push({
       part_of_speech: datamusePartOfSpeech(exact) || "definition",
       definitions: [fallbackDefinition],
-      definitions_zh: [text(source.definition_zh)],
+      definitions_zh: [text(source.definition_zh) || zhFor(fallbackDefinition)],
     });
   }
   const definition = senses[0]?.definitions[0] ?? fallbackDefinition;
@@ -107,10 +110,15 @@ export function coreDictionaryEntry(
   );
   const relatedRows = rows(source.related);
   const relatedEntries = relatedRows
-    .map((item) => ({
-      word: text(item.word),
-      definition: datamuseDefinition(item),
-    }))
+    .map((item) => {
+      const w = text(item.word);
+      const def = datamuseDefinition(item);
+      return {
+        word: w,
+        definition: def,
+        meaning_zh: zhFor(def) || zhFor(w),
+      };
+    })
     .filter((item) => item.word && item.definition);
   const relationshipWords = (value: unknown) =>
     rows(value).map((item) => text(item.word));
@@ -132,6 +140,10 @@ export function coreDictionaryEntry(
   const wordEntries = relatedEntries
     .filter((item) => !item.word.includes(" "))
     .slice(0, 8);
+  const withZhLabel = (word: string) => {
+    const tr = zhFor(word);
+    return tr ? `${word} — ${tr}` : word;
+  };
 
   return {
     word: text(dictionary.word) || text(exact.word) || normalized,
@@ -144,13 +156,16 @@ export function coreDictionaryEntry(
     us_phonetic: phoneticFor("us"),
     uk_phonetic: phoneticFor("uk"),
     definition,
-    definition_zh: text(source.definition_zh),
-    synonyms,
-    antonyms,
-    examples,
+    definition_zh: text(source.definition_zh) || zhFor(definition),
+    synonyms: synonyms.map(withZhLabel),
+    antonyms: antonyms.map(withZhLabel),
+    examples: examples.map((ex) => {
+      const tr = zhFor(ex);
+      return tr ? { sentence: ex, translation_zh: tr } : ex;
+    }),
     phrases: phraseEntries.map((item) => item.word),
     phrase_entries: phraseEntries,
-    related_words: wordEntries.map((item) => item.word),
+    related_words: wordEntries.map((item) => withZhLabel(item.word)),
     related_entries: wordEntries,
     senses,
   };

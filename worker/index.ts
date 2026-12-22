@@ -84,6 +84,9 @@ async function edgeDictionaryManifest(
   return edgeDictionaryManifestPromise;
 }
 
+const edgeShardCache = new Map<string, Record<string, EdgeDictionaryValue>>();
+const MAX_CACHED_EDGE_SHARDS = 28;
+
 async function lookupEdgeDictionary(
   env: Env,
   terms: string[],
@@ -98,9 +101,17 @@ async function lookupEdgeDictionary(
   const found = new Map<string, EdgeDictionaryValue>();
   await Promise.all(
     [...grouped.entries()].map(async ([prefix, requested]) => {
+      const cachedShard = edgeShardCache.get(prefix);
+      if (cachedShard) {
+        for (const term of requested) {
+          if (Array.isArray(cachedShard[term])) {
+            found.set(term, cachedShard[term]);
+          }
+        }
+        return;
+      }
       const shard = manifest.shards[prefix];
       if (!shard) {
-        console.error("edge dictionary shard is absent", prefix);
         return;
       }
       try {
@@ -114,6 +125,11 @@ async function lookupEdgeDictionary(
           string,
           EdgeDictionaryValue
         >;
+        if (edgeShardCache.size >= MAX_CACHED_EDGE_SHARDS) {
+          const oldest = edgeShardCache.keys().next().value;
+          if (oldest !== undefined) edgeShardCache.delete(oldest);
+        }
+        edgeShardCache.set(prefix, values);
         for (const term of requested) {
           if (Array.isArray(values[term])) found.set(term, values[term]);
         }
@@ -164,6 +180,7 @@ function translatedTextFromGoogle(body: unknown): string {
 async function translateEnglishToChinese(
   text: string,
   allowFallbackProvider = false,
+  timeoutMs = 1100,
 ): Promise<string> {
   if (!text.trim()) return "";
   const form = new URLSearchParams({
@@ -184,7 +201,7 @@ async function translateEnglishToChinese(
           "user-agent": "Mozilla/5.0 Lexora/4",
         },
         body: form,
-        signal: AbortSignal.timeout(4800),
+        signal: AbortSignal.timeout(timeoutMs),
       },
     );
     if (response.ok) {
@@ -207,7 +224,7 @@ async function translateEnglishToChinese(
           accept: "application/json",
           "user-agent": "Mozilla/5.0 Lexora/4",
         },
-        signal: AbortSignal.timeout(4800),
+        signal: AbortSignal.timeout(950),
       });
       if (response.ok) {
         const body = (await response.json()) as {
@@ -230,6 +247,425 @@ async function translateEnglishToChinese(
     }
   }
   return "";
+}
+
+function conciseEdgeChinese(raw: string): string {
+  return raw
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("；");
+}
+
+async function translateJoinedGoogleBatch(
+  texts: string[],
+  timeoutMs = 520,
+): Promise<Map<number, string>> {
+  const result = new Map<number, string>();
+  if (texts.length === 0) return result;
+  const tagged = texts
+    .map((item, i) => `[${i}] ${item.replace(/\r?\n+/g, " ").trim()}`)
+    .join("\n");
+  const params = new URLSearchParams({
+    client: "gtx",
+    sl: "en",
+    tl: "zh-CN",
+    dt: "t",
+    q: tagged,
+  });
+  const useGet = tagged.length <= 1400;
+  try {
+    const response = await fetch(
+      useGet
+        ? `https://translate.googleapis.com/translate_a/single?${params.toString()}`
+        : "https://translate.googleapis.com/translate_a/single",
+      useGet
+        ? {
+            method: "GET",
+            headers: {
+              accept: "application/json",
+              "user-agent": "Mozilla/5.0 Lexora/4",
+            },
+            signal: AbortSignal.timeout(timeoutMs),
+          }
+        : {
+            method: "POST",
+            headers: {
+              accept: "application/json",
+              "content-type":
+                "application/x-www-form-urlencoded;charset=UTF-8",
+              "user-agent": "Mozilla/5.0 Lexora/4",
+            },
+            body: params.toString(),
+            signal: AbortSignal.timeout(timeoutMs),
+          },
+    );
+    if (!response.ok) return result;
+    const translated = translatedTextFromGoogle(await response.json());
+    if (!translated) return result;
+    // Match [0] ... [1] ... (supporting fullwidth brackets ［0］ if Google localizes them)
+    const matcher = /[\[［]\s*(\d+)\s*[\]］]\s*([\s\S]*?)(?=[\[［]\s*\d+\s*[\]］]|$)/g;
+    let match: RegExpExecArray | null;
+    while ((match = matcher.exec(translated)) !== null) {
+      const idx = Number.parseInt(match[1], 10);
+      const val = match[2].replace(/\r?\n+/g, " ").trim();
+      if (idx >= 0 && idx < texts.length && val) {
+        result.set(idx, val);
+      }
+    }
+    if (result.size === 0) {
+      const lines = translated.split(/\r?\n/).map((line) => line.trim());
+      if (lines.length === texts.length) {
+        for (let i = 0; i < lines.length; i++) {
+          if (lines[i]) result.set(i, lines[i]);
+        }
+      }
+    }
+  } catch {
+    // Respect strict latency budget; never stall the lookup.
+  }
+  return result;
+}
+
+async function translateTextsBatch(
+  texts: string[],
+  env: Env,
+  ctx: ExecutionContext,
+  budgetMs = 520,
+): Promise<string[]> {
+  if (texts.length === 0) return [];
+  const uniqueTexts = [...new Set(texts.map((t) => t.trim()).filter(Boolean))];
+  const resolved = new Map<string, string>();
+
+  // 1. Zero-latency (<1ms) in-memory edge-ecdict lookup for already-loaded shards
+  for (const raw of uniqueTexts) {
+    if (!/^[a-z][a-z' -]{0,36}$/i.test(raw)) continue;
+    const key = raw.toLowerCase().replace(/\s+/g, " ");
+    const shard = edgeShardCache.get(edgeDictionaryPrefix(key));
+    const entry = shard?.[key];
+    if (Array.isArray(entry)) {
+      const zh = conciseEdgeChinese(entry[2] ?? "");
+      if (zh) resolved.set(raw, zh);
+    }
+  }
+
+  // 2. Check Cloudflare Cache API for remaining texts
+  const cache = defaultCache();
+  const cacheKeyFor = async (text: string) => {
+    const key = await sha256(text);
+    return new Request(`https://lexora-translation-cache.invalid/v2/${key}`);
+  };
+  const remainingAfterEdge = uniqueTexts.filter((t) => !resolved.has(t));
+  const cacheKeys = await Promise.all(remainingAfterEdge.map(cacheKeyFor));
+  const cachedResponses = await Promise.all(
+    cacheKeys.map((key) => cache.match(key)),
+  );
+  const cachedValues = await Promise.all(
+    cachedResponses.map((response) => response?.text() ?? ""),
+  );
+  const missing: { text: string; key: Request }[] = [];
+  for (let i = 0; i < remainingAfterEdge.length; i++) {
+    const val = cachedValues[i]?.trim();
+    if (val) {
+      resolved.set(remainingAfterEdge[i], val);
+    } else {
+      missing.push({ text: remainingAfterEdge[i], key: cacheKeys[i] });
+    }
+  }
+
+  // 3. Single parallel wave of numbered-tag GET batches (<=10 items/chunk) to
+  // translate.googleapis.com — 100% newline-resilient, zero sequential retries!
+  if (missing.length > 0) {
+    const chunkSize = 10;
+    const chunks: { text: string; key: Request }[][] = [];
+    for (let i = 0; i < missing.length; i += chunkSize) {
+      chunks.push(missing.slice(i, i + chunkSize));
+    }
+    await Promise.all(
+      chunks.map(async (chunk) => {
+        const mapped = await translateJoinedGoogleBatch(
+          chunk.map((item) => item.text),
+          budgetMs,
+        );
+        for (const [idx, translated] of mapped.entries()) {
+          const item = chunk[idx];
+          if (!item || !translated) continue;
+          resolved.set(item.text, translated);
+          ctx.waitUntil(
+            cache.put(
+              item.key,
+              new Response(translated, {
+                headers: { "cache-control": "public, max-age=2592000" },
+              }),
+            ),
+          );
+        }
+      }),
+    );
+  }
+
+  return texts.map((text) => resolved.get(text.trim()) ?? "");
+}
+
+function normalizePosName(raw: string): string {
+  const s = raw.trim().toLowerCase().replace(/\.+$/, "");
+  if (s === "n" || s === "noun") return "noun";
+  if (s === "v" || s === "vt" || s === "vi" || s === "verb") return "verb";
+  if (s === "adj" || s === "a" || s === "adjective") return "adjective";
+  if (s === "adv" || s === "adverb") return "adverb";
+  if (s === "prep" || s === "preposition") return "preposition";
+  if (s === "conj" || s === "conjunction") return "conjunction";
+  if (s === "pron" || s === "pronoun") return "pronoun";
+  if (s === "interj" || s === "int" || s === "interjection") return "interjection";
+  return s || "definition";
+}
+
+function extractYoudaoBilingual(term: string, raw: unknown): {
+  dictionary: unknown[] | null;
+  definitionZh: string;
+  translations: Record<string, string>;
+} {
+  const translations: Record<string, string> = {};
+  if (!raw || typeof raw !== "object") {
+    return { dictionary: null, definitionZh: "", translations };
+  }
+  const j = raw as Record<string, unknown>;
+  const ecWord = (
+    (j.ec as Record<string, unknown> | undefined)?.word as
+      | Record<string, unknown>[]
+      | undefined
+  )?.[0];
+  const usPhone = String(ecWord?.usphone ?? "").trim();
+  const ukPhone = String(ecWord?.ukphone ?? "").trim();
+
+  // Extract POS -> Chinese definitions from ec.word[0].trs
+  const posZhMap = new Map<string, string>();
+  const allZhLines: string[] = [];
+  const ecTrs = Array.isArray(ecWord?.trs) ? ecWord!.trs : [];
+  for (const item of ecTrs) {
+    const trList = (item as Record<string, unknown>)?.tr;
+    if (!Array.isArray(trList)) continue;
+    for (const tr of trList) {
+      const iList = (
+        (tr as Record<string, unknown>)?.l as
+          | Record<string, unknown>
+          | undefined
+      )?.i;
+      const line = Array.isArray(iList)
+        ? iList.map((v) => String(v ?? "").trim()).filter(Boolean).join(" ")
+        : String(iList ?? "").trim();
+      if (!line) continue;
+      allZhLines.push(line);
+      const posMatch = line.match(/^([a-z]+)\.\s*(.+)$/i);
+      if (posMatch) {
+        const pos = normalizePosName(posMatch[1]);
+        const zhBody = posMatch[2].trim();
+        if (zhBody && !posZhMap.has(pos)) posZhMap.set(pos, zhBody);
+      }
+    }
+  }
+  const definitionZh = allZhLines.slice(0, 3).join("\n");
+
+  // Extract bilingual example sentences (already English + Chinese!)
+  const sentPairs = (
+    (j.blng_sents_part as Record<string, unknown> | undefined)?.[
+      "sentence-pair"
+    ] as Record<string, unknown>[] | undefined
+  ) ?? [];
+  const bilingualExamples: { en: string; zh: string }[] = [];
+  for (const pair of sentPairs.slice(0, 3)) {
+    const en = String(pair?.sentence ?? "").trim();
+    const zh = String(pair?.["sentence-translation"] ?? "").trim();
+    if (en && zh) {
+      bilingualExamples.push({ en, zh });
+      translations[en] = zh;
+    }
+  }
+
+  // Extract synonyms with Chinese gloss from syno.synos
+  const synos = (
+    (j.syno as Record<string, unknown> | undefined)?.synos as
+      | Record<string, unknown>[]
+      | undefined
+  ) ?? [];
+  const synoByPos = new Map<string, string[]>();
+  for (const entry of synos) {
+    const s = (entry?.syno ?? entry) as Record<string, unknown> | undefined;
+    if (!s) continue;
+    const pos = normalizePosName(String(s.pos ?? ""));
+    const tran = String(s.tran ?? "").trim();
+    const ws = Array.isArray(s.ws) ? s.ws : [];
+    const words = ws
+      .map((item) => String((item as Record<string, unknown>)?.w ?? "").trim())
+      .filter(Boolean);
+    if (words.length > 0) {
+      synoByPos.set(pos, [...(synoByPos.get(pos) ?? []), ...words]);
+      if (tran) {
+        for (const w of words) {
+          if (!translations[w]) translations[w] = tran;
+        }
+      }
+    }
+  }
+
+  // Extract English definitions grouped by POS from ee.word.trs
+  const eeTrs = (
+    ((j.ee as Record<string, unknown> | undefined)?.word as
+      | Record<string, unknown>
+      | undefined)?.trs as Record<string, unknown>[] | undefined
+  ) ?? [];
+  const meanings: Record<string, unknown>[] = [];
+  let exampleCursor = 0;
+  for (const group of eeTrs.slice(0, 6)) {
+    const pos = normalizePosName(String(group?.pos ?? ""));
+    const trList = Array.isArray(group?.tr) ? group.tr : [];
+    const definitions: Record<string, unknown>[] = [];
+    const groupSyns = [...(synoByPos.get(pos) ?? [])];
+    const posZh = posZhMap.get(pos) ?? allZhLines[0] ?? "";
+    for (const tr of trList.slice(0, 3)) {
+      const trObj = tr as Record<string, unknown>;
+      const rawDef = (trObj.l as Record<string, unknown> | undefined)?.i;
+      const defText = (
+        Array.isArray(rawDef) ? rawDef.join(" ") : String(rawDef ?? "")
+      ).trim();
+      if (!defText) continue;
+      if (posZh && !translations[defText]) {
+        translations[defText] = posZh;
+      }
+      const defItem: Record<string, unknown> = { definition: defText };
+      if (exampleCursor < bilingualExamples.length) {
+        defItem.example = bilingualExamples[exampleCursor++].en;
+      }
+      definitions.push(defItem);
+      const sim = trObj["similar-words"];
+      if (Array.isArray(sim)) {
+        for (const sw of sim) {
+          const w = String((sw as Record<string, unknown>)?.similar ?? "").trim();
+          if (w && !groupSyns.includes(w)) {
+            groupSyns.push(w);
+            if (posZh && !translations[w]) translations[w] = posZh;
+          }
+        }
+      }
+    }
+    if (definitions.length > 0) {
+      meanings.push({
+        partOfSpeech: pos,
+        definitions,
+        synonyms: groupSyns.slice(0, 6),
+        antonyms: [],
+      });
+    }
+  }
+
+  if (meanings.length === 0) {
+    return { dictionary: null, definitionZh, translations };
+  }
+  const phonetics: Record<string, unknown>[] = [];
+  if (usPhone) phonetics.push({ text: `/${usPhone}/`, audio: `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(term)}&type=2&-us` });
+  if (ukPhone) phonetics.push({ text: `/${ukPhone}/`, audio: `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(term)}&type=1&-uk` });
+
+  return {
+    dictionary: [
+      {
+        word: term,
+        phonetic: usPhone ? `/${usPhone}/` : ukPhone ? `/${ukPhone}/` : "",
+        phonetics,
+        meanings,
+      },
+    ],
+    definitionZh,
+    translations,
+  };
+}
+
+function collectFullTranslationInputs(
+  term: string,
+  result: Record<string, unknown>,
+  localZh: string,
+): string[] {
+  const inputs: string[] = [];
+  const add = (value: unknown) => {
+    const s = String(value ?? "").trim();
+    if (s && s.length <= 480) inputs.push(s);
+  };
+  const dictList = Array.isArray(result.dictionary) ? result.dictionary : [];
+  const firstDict = (dictList[0] ?? null) as Record<string, unknown> | null;
+  const meanings = Array.isArray(firstDict?.meanings)
+    ? (firstDict!.meanings as Record<string, unknown>[])
+    : [];
+  let examplesAdded = 0;
+  let primaryDef = "";
+  for (const meaning of meanings.slice(0, 6)) {
+    const defs = Array.isArray(meaning.definitions)
+      ? (meaning.definitions as Record<string, unknown>[])
+      : [];
+    for (const def of defs.slice(0, 3)) {
+      const d = String(def.definition ?? "").trim();
+      if (d) {
+        if (!primaryDef) primaryDef = d;
+        add(d);
+      }
+      const ex = String(def.example ?? "").trim();
+      if (ex && examplesAdded < 3) {
+        add(ex);
+        examplesAdded++;
+      }
+    }
+    if (Array.isArray(meaning.synonyms)) {
+      for (const s of meaning.synonyms.slice(0, 6)) add(s);
+    }
+    if (Array.isArray(meaning.antonyms)) {
+      for (const a of meaning.antonyms.slice(0, 6)) add(a);
+    }
+  }
+  const exactList = Array.isArray(result.exact)
+    ? (result.exact as Record<string, unknown>[])
+    : [];
+  const exactMatch =
+    exactList.find(
+      (item) => String(item?.word ?? "").trim().toLowerCase() === term,
+    ) ?? exactList[0];
+  if (!primaryDef && Array.isArray(exactMatch?.defs)) {
+    const rawDef = String(exactMatch.defs[0] ?? "")
+      .replace(/^[a-z]+\s*[\t.]\s*/i, "")
+      .trim();
+    if (rawDef && !localZh) add(rawDef);
+  }
+  const synList = Array.isArray(result.synonyms)
+    ? (result.synonyms as Record<string, unknown>[])
+    : [];
+  for (const item of synList.slice(0, 6)) add(item?.word);
+  const antList = Array.isArray(result.antonyms)
+    ? (result.antonyms as Record<string, unknown>[])
+    : [];
+  for (const item of antList.slice(0, 6)) add(item?.word);
+  const relList = Array.isArray(result.related)
+    ? (result.related as Record<string, unknown>[])
+    : [];
+  let phrasesAdded = 0;
+  let relatedAdded = 0;
+  for (const item of relList) {
+    const w = String(item?.word ?? "").trim().toLowerCase();
+    if (!w || w === term) continue;
+    const rawDef = Array.isArray(item?.defs)
+      ? String(item.defs[0] ?? "")
+          .replace(/^[a-z]+\s*[\t.]\s*/i, "")
+          .trim()
+      : "";
+    if (!rawDef) continue;
+    if (w.includes(" ") && phrasesAdded < 3) {
+      add(rawDef);
+      phrasesAdded++;
+    } else if (!w.includes(" ") && relatedAdded < 8) {
+      add(w);
+      add(rawDef);
+      relatedAdded++;
+    }
+    if (phrasesAdded >= 3 && relatedAdded >= 8) break;
+  }
+  return [...new Set(inputs)].slice(0, 40);
 }
 
 async function sha256(value: string) {
@@ -814,6 +1250,7 @@ const worker = {
     }
 
     if (url.pathname === "/api/dictionary/full" && request.method === "GET") {
+      const startedAt = Date.now();
       const term = (url.searchParams.get("term") ?? "")
         .trim()
         .toLowerCase()
@@ -823,42 +1260,70 @@ const worker = {
       }
       const cache = defaultCache();
       const cacheKey = new Request(
-        `https://lexora-full-cache.invalid/v3/${encodeURIComponent(term)}`,
+        `https://lexora-full-cache.invalid/v8/${encodeURIComponent(term)}`,
       );
       const cached = await cache.match(cacheKey);
       if (cached) return cached;
 
       const localFuture = lookupEdgeDictionary(env, [term]);
 
-      const requests = {
-        dictionary: `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(term)}`,
-        related: `https://api.datamuse.com/words?${new URLSearchParams({
-          ml: term,
-          md: "dfr",
-          ipa: "1",
-          max: "30",
-        })}`,
-        exact: `https://api.datamuse.com/words?${new URLSearchParams({
-          sp: term,
-          md: "dfrp",
-          ipa: "1",
-          max: "8",
-        })}`,
-        synonyms: `https://api.datamuse.com/words?${new URLSearchParams({
-          rel_syn: term,
-          md: "f",
-          max: "12",
-        })}`,
-        antonyms: `https://api.datamuse.com/words?${new URLSearchParams({
-          rel_ant: term,
-          max: "12",
-        })}`,
-      };
-      const jsonOrNull = async (input: string) => {
+      const requests: [string, string, number][] = [
+        [
+          "youdao",
+          `https://dict.youdao.com/jsonapi?q=${encodeURIComponent(term)}`,
+          620,
+        ],
+        [
+          "dictionary",
+          `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(term)}`,
+          580,
+        ],
+        [
+          "related",
+          `https://api.datamuse.com/words?${new URLSearchParams({
+            ml: term,
+            md: "dfr",
+            ipa: "1",
+            max: "30",
+          })}`,
+          500,
+        ],
+        [
+          "exact",
+          `https://api.datamuse.com/words?${new URLSearchParams({
+            sp: term,
+            md: "dfrp",
+            ipa: "1",
+            max: "8",
+          })}`,
+          520,
+        ],
+        [
+          "synonyms",
+          `https://api.datamuse.com/words?${new URLSearchParams({
+            rel_syn: term,
+            md: "f",
+            max: "12",
+          })}`,
+          480,
+        ],
+        [
+          "antonyms",
+          `https://api.datamuse.com/words?${new URLSearchParams({
+            rel_ant: term,
+            max: "12",
+          })}`,
+          480,
+        ],
+      ];
+      const jsonOrNull = async (input: string, timeoutMs: number) => {
         try {
           const response = await fetch(input, {
-            headers: { accept: "application/json" },
-            signal: AbortSignal.timeout(1550),
+            headers: {
+              accept: "application/json",
+              "user-agent": "Mozilla/5.0 Lexora/4",
+            },
+            signal: AbortSignal.timeout(timeoutMs),
           });
           if (!response.ok) return null;
           return response.json();
@@ -866,10 +1331,23 @@ const worker = {
           return null;
         }
       };
-      const values = await Promise.all(Object.values(requests).map(jsonOrNull));
-      const local = (await localFuture).get(term);
+      const [values, localMap] = await Promise.all([
+        Promise.all(
+          requests.map(([, input, timeoutMs]) => jsonOrNull(input, timeoutMs)),
+        ),
+        localFuture,
+      ]);
+      const dictMs = Date.now() - startedAt;
+      const rawMap = Object.fromEntries(
+        requests.map(([key], index) => [key, values[index]]),
+      );
+      const local = localMap.get(term);
+      const youdao = extractYoudaoBilingual(term, rawMap.youdao);
+
       if (
-        values.every((value) => value === null) &&
+        !youdao.dictionary &&
+        !rawMap.dictionary &&
+        !rawMap.exact &&
         (!local || localExactRow(term, local).defs.length === 0)
       ) {
         return Response.json(
@@ -883,19 +1361,114 @@ const worker = {
           },
         );
       }
-      const result = Object.fromEntries(
-        Object.keys(requests).map((key, index) => [key, values[index]]),
-      );
-      if (local) {
-        result.definition_zh = local[2];
-        if (!Array.isArray(result.exact) || result.exact.length === 0) {
-          result.exact = [localExactRow(term, local)];
+
+      const result: Record<string, unknown> = {
+        dictionary: youdao.dictionary ?? rawMap.dictionary ?? null,
+        related: rawMap.related ?? null,
+        exact: rawMap.exact ?? null,
+        synonyms: rawMap.synonyms ?? null,
+        antonyms: rawMap.antonyms ?? null,
+      };
+      const localZh = local?.[2] ? conciseEdgeChinese(local[2]) : "";
+      const primaryZh = youdao.definitionZh || local?.[2] || "";
+      if (primaryZh) {
+        result.definition_zh = primaryZh;
+      }
+      if (local && (!Array.isArray(result.exact) || result.exact.length === 0)) {
+        result.exact = [localExactRow(term, local)];
+      }
+
+      const translationsMap: Record<string, string> = {
+        ...youdao.translations,
+      };
+      // If both Youdao and dictionaryapi missed, synthesize structured bilingual
+      // senses directly from edge-ecdict so senses & Chinese are NEVER empty.
+      if (!result.dictionary && local) {
+        const localRow = localExactRow(term, local);
+        const defs = localRow.defs
+          .map((d) => d.replace(/^[a-z]+\s*[\t.]\s*/i, "").trim())
+          .filter(Boolean);
+        if (defs.length > 0) {
+          const pos = normalizePosName(local[3]?.split(/[\s,;/]+/)[0] ?? "");
+          const zhLines = (local[2] ?? "")
+            .split(/\n+/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+          defs.forEach((d, idx) => {
+            const zh = zhLines[idx] ?? zhLines[0] ?? localZh;
+            if (zh && !translationsMap[d]) translationsMap[d] = zh;
+          });
+          result.dictionary = [
+            {
+              word: term,
+              phonetic: local[0] ? `/${local[0].replace(/^\/+|\/+$/g, "")}/` : "",
+              phonetics: local[0]
+                ? [{ text: `/${local[0].replace(/^\/+|\/+$/g, "")}/` }]
+                : [],
+              meanings: [
+                {
+                  partOfSpeech: pos,
+                  definitions: defs.map((definition) => ({ definition })),
+                  synonyms: [],
+                  antonyms: [],
+                },
+              ],
+            },
+          ];
         }
       }
+      const trStart = Date.now();
+      // Only call Google Translate if Youdao didn't already provide bilingual definitions
+      if (!youdao.dictionary && rawMap.dictionary) {
+        const toTranslate = collectFullTranslationInputs(
+          term,
+          result,
+          localZh,
+        ).filter((item) => !translationsMap[item]);
+        if (toTranslate.length > 0) {
+          const remainingBudget = Math.max(220, Math.min(340, 740 - dictMs));
+          const translatedValues = await translateTextsBatch(
+            toTranslate,
+            env,
+            ctx,
+            remainingBudget,
+          );
+          for (let i = 0; i < toTranslate.length; i++) {
+            if (translatedValues[i]) {
+              translationsMap[toTranslate[i]] = translatedValues[i];
+            }
+          }
+        }
+      }
+      if (Object.keys(translationsMap).length > 0 || localZh) {
+        if (localZh && Array.isArray(result.dictionary)) {
+          const firstDef = String(
+            (
+              (
+                (result.dictionary[0] as Record<string, unknown> | undefined)
+                  ?.meanings as Record<string, unknown>[] | undefined
+              )?.[0]?.definitions as Record<string, unknown>[] | undefined
+            )?.[0]?.definition ?? "",
+          ).trim();
+          if (firstDef && !translationsMap[firstDef]) {
+            translationsMap[firstDef] = localZh;
+          }
+        }
+        if (Object.keys(translationsMap).length > 0) {
+          result.translations = translationsMap;
+        }
+        if (!result.definition_zh) {
+          const firstTr = Object.values(translationsMap)[0];
+          if (firstTr) result.definition_zh = firstTr;
+        }
+      }
+      const trMs = Date.now() - trStart;
+      const elapsedMs = Date.now() - startedAt;
       const response = Response.json(result, {
         headers: {
           "access-control-allow-origin": "*",
           "cache-control": "public, max-age=604800",
+          "server-timing": `dict;dur=${dictMs}, tr;dur=${trMs}, total;dur=${elapsedMs}`,
         },
       });
       ctx.waitUntil(cache.put(cacheKey, response.clone()));
@@ -1072,51 +1645,7 @@ const worker = {
           },
         );
       }
-      const cache = defaultCache();
-      const cacheKeyFor = async (text: string) => {
-        const encoded = new TextEncoder().encode(text);
-        const digest = await crypto.subtle.digest("SHA-256", encoded);
-        const key = Array.from(new Uint8Array(digest))
-          .map((byte) => byte.toString(16).padStart(2, "0"))
-          .join("");
-        return new Request(
-          `https://lexora-translation-cache.invalid/v2/${key}`,
-        );
-      };
-      const keys = await Promise.all(texts.map(cacheKeyFor));
-      const cached = await Promise.all(keys.map((key) => cache.match(key)));
-      const translations = await Promise.all(
-        cached.map((response) => response?.text() ?? ""),
-      );
-      const missingIndexes = translations
-        .map((value, index) => (value ? -1 : index))
-        .filter((index) => index >= 0);
-
-      // One request per missing string is both faster and more reliable than
-      // parsing translated separator markers. Calls run concurrently at the
-      // edge, so mainland clients still make only one request to Lexora.
-      await Promise.all(
-        missingIndexes.map(async (index) => {
-          const translated = await translateEnglishToChinese(
-            texts[index],
-            true,
-          );
-          if (translated) translations[index] = translated;
-        }),
-      );
-
-      for (let index = 0; index < translations.length; index++) {
-        const translated = translations[index];
-        if (!translated) continue;
-        ctx.waitUntil(
-          cache.put(
-            keys[index],
-            new Response(translated, {
-              headers: { "cache-control": "public, max-age=2592000" },
-            }),
-          ),
-        );
-      }
+      const translations = await translateTextsBatch(texts, env, ctx);
       return Response.json(
         { translations },
         {

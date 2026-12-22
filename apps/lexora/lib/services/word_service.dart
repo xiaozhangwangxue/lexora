@@ -2110,8 +2110,22 @@ class WordService {
           .where((item) => item.$1.isNotEmpty && item.$2.isNotEmpty)
           .toList(growable: false);
 
+  void _ingestEdgeTranslations(Map<String, dynamic> payload) {
+    final inlineTranslations = payload['translations'];
+    if (inlineTranslations is Map) {
+      for (final entry in inlineTranslations.entries) {
+        final key = entry.key.toString().trim();
+        final value = entry.value?.toString().trim() ?? '';
+        if (key.isNotEmpty && value.isNotEmpty) {
+          _translationCache[key] = value;
+        }
+      }
+    }
+  }
+
   List<http.Response?> _coreResponsesFromEdge(http.Response response) {
     final payload = _decodeJson(response) as Map<String, dynamic>;
+    _ingestEdgeTranslations(payload);
     final definitionZh = (payload['definition_zh']?.toString() ?? '').trim();
     final exactRows = (payload['exact'] as List? ?? const [])
         .whereType<Map<String, dynamic>>()
@@ -2132,6 +2146,7 @@ class WordService {
 
   List<http.Response?> _sourceResponsesFromEdge(http.Response response) {
     final payload = _decodeJson(response) as Map<String, dynamic>;
+    _ingestEdgeTranslations(payload);
     final definitionZh = (payload['definition_zh']?.toString() ?? '').trim();
     final exactRows = (payload['exact'] as List? ?? const [])
         .whereType<Map<String, dynamic>>()

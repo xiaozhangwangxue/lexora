@@ -1424,9 +1424,22 @@ async function withChineseDisplaySenses(entry: DictionaryEntry) {
   const missingRelations = relationRows.filter(
     (item) => !hasChinese(item.translation),
   );
+  if (requests.length === 0 && missingRelations.length === 0) {
+    return {
+      ...entry,
+      display_senses: senses,
+      display_related: related,
+      display_synonyms: synonyms,
+      display_antonyms: antonyms,
+    };
+  }
   const [translations, relationTranslations] = await Promise.all([
-    resolvedChineseTranslations(requests.map((item) => item.text)),
-    resolvedChineseTranslations(missingRelations.map((item) => item.word)),
+    requests.length
+      ? resolvedChineseTranslations(requests.map((item) => item.text))
+      : Promise.resolve([]),
+    missingRelations.length
+      ? resolvedChineseTranslations(missingRelations.map((item) => item.word))
+      : Promise.resolve([]),
   ]);
   const enriched = senses.map((sense) => ({
     ...sense,
