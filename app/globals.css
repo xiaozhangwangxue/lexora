@@ -131,3 +131,162 @@ footer{border-top:1px solid var(--line);min-height:120px;display:flex;align-item
 @media(max-width:430px){.betaNavButton{font-size:12px;padding:8px 10px}.navLinks a.webAppNavButton{display:none}}
 @media(prefers-reduced-motion:reduce){.betaNavButton,.betaHeroButton{transition:none!important;transform:none!important}}
 .platformIcon-ios{color:#17191f;background:#f0f1f4}
+
+/* === Aceternity UI / React Bits Motion Suite (Aurora, Spotlight, Border Beam) === */
+@property --beam-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes lexoraAuroraDrift {
+  0% {
+    transform: translate3d(-4%, -2%, 0) scale(1) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(4%, 3%, 0) scale(1.07) rotate(6deg);
+  }
+  100% {
+    transform: translate3d(-2%, 4%, 0) scale(1.03) rotate(-4deg);
+  }
+}
+
+@keyframes lexoraBorderBeamSpin {
+  from { --beam-angle: 0deg; }
+  to { --beam-angle: 360deg; }
+}
+
+.hero {
+  isolation: isolate;
+}
+.hero::before,
+.hero::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  border-radius: 50%;
+  filter: blur(68px);
+  will-change: transform;
+  animation: lexoraAuroraDrift 22s ease-in-out infinite alternate;
+}
+.hero::before {
+  top: -120px;
+  left: max(-10vw, -140px);
+  width: min(62vw, 760px);
+  height: 460px;
+  background: radial-gradient(circle at 40% 45%, rgba(36, 68, 200, .20), rgba(79, 114, 240, .10) 48%, transparent 74%);
+}
+.hero::after {
+  top: -40px;
+  right: max(-10vw, -140px);
+  width: min(54vw, 660px);
+  height: 420px;
+  animation-delay: -9s;
+  animation-duration: 26s;
+  background: radial-gradient(circle at 60% 45%, rgba(22, 184, 154, .18), rgba(104, 230, 192, .08) 46%, transparent 74%);
+}
+
+/* Luminous rotating Border Beam on Hero interactive window & Recommended Download */
+.appWindow,
+.recommendedDownload,
+.betaRelease {
+  position: relative;
+}
+.appWindow::before,
+.recommendedDownload::before,
+.betaRelease::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--beam-angle),
+    transparent 0deg,
+    transparent 230deg,
+    rgba(36, 68, 200, .72) 285deg,
+    rgba(104, 230, 192, .92) 325deg,
+    rgba(36, 68, 200, .42) 352deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: lexoraBorderBeamSpin 9s linear infinite;
+  z-index: 4;
+}
+.betaRelease::before {
+  background: conic-gradient(
+    from var(--beam-angle),
+    transparent 0deg,
+    transparent 210deg,
+    rgba(104, 230, 192, .85) 280deg,
+    rgba(123, 154, 255, .95) 330deg,
+    transparent 360deg
+  );
+  animation-duration: 11s;
+}
+
+/* Pointer-following Spotlight on cards */
+.feature,
+.platformGrid a,
+.recommendedDownload,
+.betaReleaseGrid article,
+.releaseNotesGrid article,
+.homeQrGrid > a {
+  position: relative;
+  overflow: hidden;
+  --spot-x: 50%;
+  --spot-y: 50%;
+  --spot-opacity: 0;
+}
+.feature::after,
+.platformGrid a::after,
+.recommendedDownload::after,
+.betaReleaseGrid article::after,
+.releaseNotesGrid article::after,
+.homeQrGrid > a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--spot-opacity, 0);
+  transition: opacity 220ms var(--ease-out);
+  background: radial-gradient(
+    380px circle at var(--spot-x) var(--spot-y),
+    rgba(36, 68, 200, .13),
+    rgba(22, 184, 154, .06) 38%,
+    transparent 72%
+  );
+  z-index: 1;
+}
+.darkFeature::after,
+.betaReleaseGrid article::after {
+  background: radial-gradient(
+    360px circle at var(--spot-x) var(--spot-y),
+    rgba(104, 230, 192, .16),
+    rgba(123, 154, 255, .10) 42%,
+    transparent 74%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero::before,
+  .hero::after,
+  .appWindow::before,
+  .recommendedDownload::before,
+  .betaRelease::before {
+    animation: none !important;
+  }
+  .feature::after,
+  .platformGrid a::after,
+  .recommendedDownload::after,
+  .betaReleaseGrid article::after,
+  .releaseNotesGrid article::after,
+  .homeQrGrid > a::after {
+    display: none;
+  }
+}

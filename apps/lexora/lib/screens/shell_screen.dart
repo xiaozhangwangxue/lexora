@@ -22,6 +22,7 @@ import '../services/pdf_service.dart';
 import '../services/pdf_settings_service.dart';
 import '../services/word_service.dart';
 import '../widgets/github_button.dart';
+import '../widgets/lexora_glass.dart';
 import '../widgets/release_notes_content.dart';
 import '../beta/screens/beta_learning_screen.dart';
 import 'history_screen.dart';
@@ -925,9 +926,12 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
         onGetSearchCacheSize: _wordService.persistentCacheSizeBytes,
       ),
     ];
+    final pageSurfaceColor = _isIOS && _nativeShellAvailable == true
+        ? Colors.transparent
+        : Theme.of(context).scaffoldBackgroundColor;
     final pageContent = _isMobile
         ? ColoredBox(
-            color: Theme.of(context).scaffoldBackgroundColor,
+            color: pageSurfaceColor,
             child: PageView(
               controller: _pageController,
               physics: _LexoraPagePhysics(
@@ -955,7 +959,7 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
                 for (final page in pages)
                   RepaintBoundary(
                     child: ColoredBox(
-                      color: Theme.of(context).scaffoldBackgroundColor,
+                      color: pageSurfaceColor,
                       child: page,
                     ),
                   ),
@@ -963,39 +967,41 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
             ),
           )
         : IndexedStack(index: _index, children: pages);
-    final body = Stack(
-      children: [
-        pageContent,
-        if (_isMobile)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: MediaQuery.paddingOf(context).top + 14,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Theme.of(context).colorScheme.surface,
-                      Theme.of(
-                        context,
-                      ).colorScheme.surface.withValues(alpha: .88),
-                    ],
+    final body = LexoraGlassBackdrop(
+      child: Stack(
+        children: [
+          pageContent,
+          if (_isMobile && !(_isIOS && _nativeShellAvailable == true))
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: MediaQuery.paddingOf(context).top + 14,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Theme.of(context).scaffoldBackgroundColor,
+                        Theme.of(
+                          context,
+                        ).scaffoldBackgroundColor.withValues(alpha: .0),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        if (showGitHub)
-          const Positioned(
-            top: 16,
-            right: 20,
-            child: SafeArea(child: GitHubButton()),
-          ),
-      ],
+          if (showGitHub)
+            const Positioned(
+              top: 16,
+              right: 20,
+              child: SafeArea(child: GitHubButton()),
+            ),
+        ],
+      ),
     );
 
     final destinations = [
@@ -1109,6 +1115,9 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
     }
 
     return Scaffold(
+      backgroundColor: _isIOS && _nativeShellAvailable == true
+          ? Colors.transparent
+          : Theme.of(context).scaffoldBackgroundColor,
       // The Android IME inset can remain stale for one frame after returning
       // from the launcher. Keeping the app shell at full height prevents that
       // stale value from reserving a large blank area. Dialogs that need to sit

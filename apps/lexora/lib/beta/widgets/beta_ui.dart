@@ -1,8 +1,6 @@
-import 'dart:io';
-import 'dart:ui';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../../widgets/lexora_glass.dart';
 
 class BetaSurface extends StatelessWidget {
   const BetaSurface({
@@ -16,38 +14,15 @@ class BetaSurface extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final Color? color;
 
-  bool get _isApple =>
-      Platform.isMacOS ||
-      Platform.isIOS ||
-      debugDefaultTargetPlatformOverride == TargetPlatform.macOS ||
-      debugDefaultTargetPlatformOverride == TargetPlatform.iOS;
-
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final radius = BorderRadius.circular(_isApple ? 16 : 22);
-    final content = Material(
-      color:
-          color ??
-          (_isApple ? scheme.surface.withValues(alpha: .72) : scheme.surface),
-      shape: RoundedRectangleBorder(
-        borderRadius: radius,
-        side: BorderSide(
-          color: scheme.outlineVariant.withValues(alpha: _isApple ? .46 : .62),
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(padding: padding, child: child),
-    );
-    if (!_isApple) return content;
-    return ClipRRect(
-      borderRadius: radius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: content,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => LexoraGlassSurface(
+    padding: padding,
+    tintColor: color,
+    borderRadius: BorderRadius.circular(
+      LexoraPalette.isApplePlatform(context) ? 20 : 18,
+    ),
+    child: child,
+  );
 }
 
 class BetaMetric extends StatelessWidget {
@@ -65,38 +40,52 @@ class BetaMetric extends StatelessWidget {
   final Color? accent;
 
   @override
-  Widget build(BuildContext context) => BetaSurface(
-    padding: const EdgeInsets.all(15),
-    child: Row(
-      children: [
-        if (icon != null) ...[
-          Icon(icon, color: accent ?? Theme.of(context).colorScheme.primary),
-          const SizedBox(width: 12),
-        ],
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final tint = accent ?? scheme.primary;
+    return BetaSurface(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          if (icon != null) ...[
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: tint.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(12),
               ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+              child: Icon(icon, size: 20, color: tint),
+            ),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.6,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class BetaSectionTitle extends StatelessWidget {

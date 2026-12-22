@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../services/word_service.dart';
 import '../data/beta_repository.dart';
+import '../domain/four_stage_engine.dart';
 import '../domain/learning_stats.dart';
 import '../domain/review_scheduler.dart';
 import '../domain/study_queue.dart';
@@ -549,6 +550,88 @@ class BetaController extends ChangeNotifier {
     _data = _data.copyWith(
       settings: settings.copyWith(updatedAt: DateTime.now()),
       updatedAt: DateTime.now(),
+    );
+    await _persist();
+  }
+
+  FourStageGroupSession createGroupSession({
+    SessionFocus focus = SessionFocus.mixed,
+    Set<String>? restrictToWordIds,
+    int groupSize = 10,
+  }) => buildFourStageGroup(
+    words: _data.words,
+    reviewStates: _data.reviewStates,
+    settings: _data.settings,
+    now: DateTime.now(),
+    focus: focus,
+    restrictToWordIds: restrictToWordIds,
+    groupSize: groupSize,
+  );
+
+  /// Persists a word that graduated from the 4-stage group (or was marked as
+  /// already known) using the FSRS-inspired adaptive scheduler.
+  Future<void> commitFourStageWord({
+    required String wordId,
+    required int mistakesInGroup,
+    required bool usedHint,
+    required ReviewMode reviewMode,
+    bool markMastered = false,
+  }) async {
+    final now = DateTime.now();
+    final existing =
+        _data.reviewStates[wordId] ?? createReviewState(wordId, now);
+    final nextState = scheduleFsrsReview(
+      state: existing,
+      mistakesInGroup: mistakesInGroup,
+      usedHint: usedHint,
+      reviewMode: reviewMode,
+      reviewedAt: now,
+      markMastered: markMastered,
+    );
+    final rating = markMastered
+        ? ReviewRating.good
+        : mistakesInGroup >= 2
+        ? ReviewRating.again
+        : (mistakesInGroup == 1 || usedHint)
+        ? ReviewRating.hard
+        : ReviewRating.good;
+    final log = ReviewLog(
+      id: 'log-$wordId-${now.microsecondsSinceEpoch}',
+      submissionId: 'fsrs-$wordId-${now.microsecondsSinceEpoch}',
+      wordId: wordId,
+      reviewMode: reviewMode,
+      rating: rating,
+      answerCorrect: mistakesInGroup == 0,
+      usedHint: usedHint,
+      previousStatus: existing.status,
+      nextStatus: nextState.status,
+      previousDueAt: existing.dueAt,
+      nextDueAt: nextState.dueAt,
+      previousIntervalMinutes: existing.intervalMinutes,
+      nextIntervalMinutes: nextState.intervalMinutes,
+      reviewedAt: now,
+      localDateKey: localDateKey(now),
+    );
+    final logs = [..._data.reviewLogs, log];
+    final key = localDateKey(now);
+    final existingSummary = _data.dailySummaries[key];
+    final wasDue =
+        existing.status != LearningStatus.newWord && !existing.dueAt.isAfter(now);
+    final dueCompleted =
+        (existingSummary?.dueCompletedCount ?? 0) + (wasDue ? 1 : 0);
+    final summary = buildDailySummary(
+      dateKey: key,
+      dueCountAtDayStart:
+          existingSummary?.dueCountAtDayStart ?? (wasDue ? 1 : 0),
+      dueCompletedCount: dueCompleted,
+      logs: logs,
+      now: now,
+    );
+    _data = _data.copyWith(
+      reviewStates: {..._data.reviewStates, wordId: nextState},
+      reviewLogs: logs,
+      dailySummaries: {..._data.dailySummaries, key: summary},
+      updatedAt: now,
     );
     await _persist();
   }

@@ -64,11 +64,10 @@ class LexoraApp extends StatelessWidget {
     final isIOS = defaultTargetPlatform == TargetPlatform.iOS;
     final isApple = isMacOS || isIOS;
     final isWindows = defaultTargetPlatform == TargetPlatform.windows;
-    final seed = isApple
-        ? const Color(0xFF635BFF)
-        : isWindows
-        ? const Color(0xFF0067C0)
-        : const Color(0xFF3154D8);
+    // Unified Lexora deep-blue brand gene across all platforms.
+    final seed = isWindows
+        ? const Color(0xFF005FB8)
+        : const Color(0xFF2444C8);
     return MaterialApp(
       title: 'Lexora',
       debugShowCheckedModeBanner: false,
@@ -113,15 +112,41 @@ class LexoraApp extends StatelessWidget {
     required bool windows,
     required bool appleTypography,
   }) {
-    final scheme = ColorScheme.fromSeed(
+    final isDark = brightness == Brightness.dark;
+    final baseScheme = ColorScheme.fromSeed(
       seedColor: seed,
       brightness: brightness,
     );
+    final scheme = isDark
+        ? baseScheme.copyWith(
+            primary: const Color(0xFF7B9AFF),
+            onPrimary: const Color(0xFF0A1438),
+            primaryContainer: const Color(0xFF1A2D6E),
+            onPrimaryContainer: const Color(0xFFDCE5FF),
+            secondary: const Color(0xFF5CE0BD),
+            surface: const Color(0xFF131A2A),
+            surfaceContainerLow: const Color(0xFF111827),
+            surfaceContainer: const Color(0xFF182135),
+            surfaceContainerHigh: const Color(0xFF1F2A42),
+            outlineVariant: const Color(0xFF28344E),
+          )
+        : baseScheme.copyWith(
+            primary: const Color(0xFF2444C8),
+            onPrimary: Colors.white,
+            primaryContainer: const Color(0xFFE7EEFF),
+            onPrimaryContainer: const Color(0xFF152873),
+            secondary: const Color(0xFF13A88E),
+            surface: const Color(0xFFFFFFFF),
+            surfaceContainerLow: const Color(0xFFF4F7FD),
+            surfaceContainer: const Color(0xFFEDF2FC),
+            surfaceContainerHigh: const Color(0xFFE5ECF9),
+            outlineVariant: const Color(0xFFDDE4F2),
+          );
     final radius = transparent
-        ? 12.0
+        ? 14.0
         : windows
         ? 8.0
-        : 24.0;
+        : 18.0;
     final windowsTextTheme =
         (brightness == Brightness.light
                 ? Typography.material2021(
@@ -139,6 +164,13 @@ class LexoraApp extends StatelessWidget {
                 'Arial',
               ],
             );
+    final cardBg = transparent
+        ? (isDark
+              ? const Color(0xFF161F34).withValues(alpha: .60)
+              : Colors.white.withValues(alpha: .68))
+        : windows
+        ? const Color(0xFFFBFBFB)
+        : scheme.surface;
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
@@ -146,7 +178,7 @@ class LexoraApp extends StatelessWidget {
           ? 'SF Pro Text'
           : windows
           ? 'Segoe UI Variable'
-          : null,
+          : 'Manrope',
       textTheme: windows ? windowsTextTheme : null,
       primaryTextTheme: windows ? windowsTextTheme : null,
       visualDensity: transparent
@@ -158,72 +190,150 @@ class LexoraApp extends StatelessWidget {
           ? Colors.transparent
           : windows
           ? const Color(0xFFF3F3F3)
-          : brightness == Brightness.light
-          ? const Color(0xFFF7F8FC)
-          : const Color(0xFF101116),
+          : isDark
+          ? const Color(0xFF0B0F1A)
+          : const Color(0xFFF5F7FC),
+      dividerTheme: DividerThemeData(
+        color: scheme.outlineVariant.withValues(alpha: isDark ? .45 : .72),
+        thickness: 0.8,
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: transparent
-            ? (brightness == Brightness.light
-                  ? Colors.white.withValues(alpha: .72)
-                  : const Color(0xFF1A1C23).withValues(alpha: .76))
+            ? (isDark
+                  ? const Color(0xFF161F34).withValues(alpha: .70)
+                  : Colors.white.withValues(alpha: .78))
             : windows
             ? const Color(0xFFFFFFFF)
-            : brightness == Brightness.light
-            ? Colors.white
-            : const Color(0xFF1A1C23),
+            : scheme.surface,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 15,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius),
-          borderSide: transparent
-              ? BorderSide(color: scheme.outlineVariant.withValues(alpha: .5))
-              : BorderSide.none,
+          borderSide: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: isDark ? .55 : .85),
+          ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius),
-          borderSide: transparent
-              ? BorderSide(color: scheme.outlineVariant.withValues(alpha: .5))
-              : BorderSide.none,
+          borderSide: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: isDark ? .55 : .85),
+          ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius),
-          borderSide: BorderSide(color: scheme.primary, width: 1.25),
+          borderSide: BorderSide(color: scheme.primary, width: 1.5),
         ),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
         margin: EdgeInsets.zero,
-        color: transparent
-            ? (brightness == Brightness.light
-                  ? Colors.white.withValues(alpha: .68)
-                  : const Color(0xFF1A1C23).withValues(alpha: .72))
-            : windows
-            ? const Color(0xFFFBFBFB)
-            : brightness == Brightness.light
-            ? Colors.white
-            : const Color(0xFF1A1C23),
+        color: cardBg,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(
             transparent
-                ? 12
+                ? 16
                 : windows
                 ? 8
-                : 20,
+                : 18,
           ),
-          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .55)),
+          side: BorderSide(
+            color: transparent
+                ? (isDark
+                      ? Colors.white.withValues(alpha: .14)
+                      : Colors.white.withValues(alpha: .82))
+                : scheme.outlineVariant.withValues(alpha: isDark ? .5 : .78),
+          ),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+        side: BorderSide(
+          color: scheme.outlineVariant.withValues(alpha: isDark ? .5 : .75),
+        ),
+        backgroundColor: scheme.surfaceContainerLow,
+        labelStyle: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: scheme.onSurface,
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.1,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(
               transparent
-                  ? 10
+                  ? 12
                   : windows
                   ? 6
-                  : 20,
+                  : 14,
             ),
           ),
         ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          side: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: isDark ? .65 : .9),
+          ),
+          textStyle: const TextStyle(fontWeight: FontWeight.w600),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(
+              transparent
+                  ? 12
+                  : windows
+                  ? 6
+                  : 14,
+            ),
+          ),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          side: WidgetStatePropertyAll(
+            BorderSide(
+              color: scheme.outlineVariant.withValues(alpha: isDark ? .55 : .8),
+            ),
+          ),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        backgroundColor: scheme.surface,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 66,
+        indicatorColor: scheme.primary.withValues(alpha: isDark ? .24 : .13),
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 11,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? scheme.primary : scheme.onSurfaceVariant,
+          );
+        }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            size: 22,
+            color: selected ? scheme.primary : scheme.onSurfaceVariant,
+          );
+        }),
       ),
       pageTransitionsTheme: windows
           ? const PageTransitionsTheme(

@@ -1,20 +1,30 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/lexora_glass.dart';
 import '../controllers/beta_controller.dart';
 import '../domain/learning_stats.dart';
 import '../domain/study_queue.dart';
 import '../models/learning_models.dart';
 import '../widgets/beta_ui.dart';
 
+typedef LaunchFocusCallback =
+    void Function(
+      SessionFocus focus,
+      Set<String>? restrictWordIds,
+      String title,
+    );
+
 class DashboardPage extends StatelessWidget {
   const DashboardPage({
     super.key,
     required this.controller,
     required this.onOpenStudy,
+    this.onLaunchFocus,
   });
 
   final BetaController controller;
   final VoidCallback onOpenStudy;
+  final LaunchFocusCallback? onLaunchFocus;
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +67,6 @@ class DashboardPage extends StatelessWidget {
         })
         .map((word) => word.id)
         .toSet();
-    final active = controller.activeSessionFor(SessionFocus.newWords);
 
     return CustomScrollView(
       slivers: [
@@ -66,8 +75,8 @@ class DashboardPage extends StatelessWidget {
           sliver: SliverList.list(
             children: [
               const BetaSectionTitle(
-                '今天',
-                subtitle: '先主动回忆，再查看答案；每次评分都会决定下一次复习时间。',
+                '今日学习',
+                subtitle: '每组 10 词四阶段交叉通关（看词选义 → 听音辨义 → 语境填空 → 拼写输出），先清到期复习再学新词。',
               ),
               const SizedBox(height: 18),
               LayoutBuilder(
@@ -113,74 +122,122 @@ class DashboardPage extends StatelessWidget {
                 },
               ),
               const SizedBox(height: 18),
-              BetaSurface(
-                color: Theme.of(context).colorScheme.primaryContainer,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final compact = constraints.maxWidth < 560;
-                    final copy = Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              LexoraGlassSurface(
+                elevated: true,
+                borderBeam: true,
+                padding: const EdgeInsets.all(20),
+                borderRadius: BorderRadius.circular(22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final compact = constraints.maxWidth < 560;
+                        final totalToday = dueCount + newCount;
+                        final copy = Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              totalToday == 0 ? '今日任务已完成' : '开始今日学习',
+                              style: Theme.of(context).textTheme.headlineSmall
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              controller.pendingEnrichmentCount > 0 &&
+                                      totalToday == 0
+                                  ? '正在联网补全 ${controller.pendingEnrichmentCount} 个词条，释义就绪后即可开始学习。'
+                                  : totalToday == 0
+                                  ? '今天的到期复习与新词任务均已完成，可去词库添加更多词书。'
+                                  : '本组优先巩固 $dueCount 个到期复习词，并穿插推进 $newCount 个新词四阶段通关。',
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                                  ),
+                            ),
+                          ],
+                        );
+                        final button = FilledButton.icon(
+                          onPressed: totalToday == 0
+                              ? null
+                              : () {
+                                  if (onLaunchFocus != null) {
+                                    onLaunchFocus!(
+                                      SessionFocus.mixed,
+                                      null,
+                                      '今日混合学习',
+                                    );
+                                  } else {
+                                    onOpenStudy();
+                                  }
+                                },
+                          icon: const Icon(Icons.play_arrow_rounded),
+                          label: const Text('开始今日学习'),
+                        );
+                        return compact
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  copy,
+                                  const SizedBox(height: 16),
+                                  button,
+                                ],
+                              )
+                            : Row(
+                                children: [
+                                  Expanded(child: copy),
+                                  const SizedBox(width: 24),
+                                  button,
+                                ],
+                              );
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
-                        Text(
-                          active == null ? '开始今日学习' : '继续今日学习',
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onPrimaryContainer,
-                              ),
+                        OutlinedButton.icon(
+                          onPressed: newCount == 0 || onLaunchFocus == null
+                              ? null
+                              : () => onLaunchFocus!(
+                                  SessionFocus.newWords,
+                                  null,
+                                  '新词四阶段通关',
+                                ),
+                          icon: const Icon(Icons.fiber_new_rounded, size: 17),
+                          label: Text('仅学新词 ($newCount)'),
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          controller.pendingEnrichmentCount > 0 && queue.isEmpty
-                              ? '正在联网补全 ${controller.pendingEnrichmentCount} 个词条，释义就绪后才会开始复习。'
-                              : active == null
-                              ? queue.isEmpty
-                                    ? '今天的到期任务已经完成。'
-                                    : '已准备 ${queue.length} 张主动回忆卡片。'
-                              : '已完成 ${active.items.where((item) => item.state == SessionItemState.completed).length} / ${active.items.length} 张卡片。',
-                          style: TextStyle(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onPrimaryContainer,
+                        OutlinedButton.icon(
+                          onPressed: dueCount == 0 || onLaunchFocus == null
+                              ? null
+                              : () => onLaunchFocus!(
+                                  SessionFocus.reviews,
+                                  null,
+                                  '到期复习巩固',
+                                ),
+                          icon: const Icon(Icons.replay_rounded, size: 17),
+                          label: Text('仅复习到期 ($dueCount)'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: weakIds.isEmpty || onLaunchFocus == null
+                              ? null
+                              : () => onLaunchFocus!(
+                                  SessionFocus.mixed,
+                                  weakIds,
+                                  '薄弱词专项突破',
+                                ),
+                          icon: const Icon(
+                            Icons.local_fire_department_outlined,
+                            size: 17,
                           ),
+                          label: Text('薄弱词专项 (${weakIds.length})'),
                         ),
                       ],
-                    );
-                    final button = FilledButton.icon(
-                      onPressed: queue.isEmpty && active == null
-                          ? null
-                          : () async {
-                              await controller.startStudy(
-                                focus: SessionFocus.newWords,
-                              );
-                              onOpenStudy();
-                            },
-                      icon: Icon(
-                        active == null
-                            ? Icons.play_arrow_rounded
-                            : Icons.arrow_forward_rounded,
-                      ),
-                      label: Text(active == null ? '开始今日学习' : '继续学习'),
-                    );
-                    return compact
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              copy,
-                              const SizedBox(height: 18),
-                              button,
-                            ],
-                          )
-                        : Row(
-                            children: [
-                              Expanded(child: copy),
-                              const SizedBox(width: 24),
-                              button,
-                            ],
-                          );
-                  },
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 24),

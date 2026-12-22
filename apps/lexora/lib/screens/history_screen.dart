@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import '../models/word_entry.dart';
 import '../services/generation_progress.dart';
 import '../services/history_service.dart';
+import '../widgets/lexora_glass.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({
@@ -263,11 +264,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                               itemBuilder: (context, index) {
                                 final book = books[index];
                                 final selected = _selectedIds.contains(book.id);
-                                return Card(
-                                  color: selected
+                                return LexoraGlassSurface(
+                                  tintColor: selected
                                       ? theme.colorScheme.primaryContainer
-                                            .withValues(alpha: .55)
+                                            .withValues(alpha: .58)
                                       : null,
+                                  borderRadius: BorderRadius.circular(18),
                                   child: ListTile(
                                     contentPadding: const EdgeInsets.symmetric(
                                       horizontal: 18,

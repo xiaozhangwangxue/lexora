@@ -44,9 +44,19 @@ Lexora now adds a practical CET-4 vocabulary-learning loop alongside its existin
 
 Mobile browsers are guided to install the Beta on the Home Screen for an independent, reliable learning experience. Beta data does not overwrite the stable app, and migrated words are never marked as mastered automatically.
 
-## Lexora 4.0.4 release notes
+## Lexora 4.1.0 release notes
 
 <!-- release-notes:en:start -->
+
+### 4.1.0 Stable: Liquid Glass UI, 4-Stage Learning & Human Audio
+
+- Unified Lexora deep-blue editorial design system with native SwiftUI Liquid Glass navigation and frosted cards on iOS and macOS.
+- Fixed dark-mode contrast for macOS/iOS sidebars and the Lexora wordmark.
+- Rebuilt Learning into a streamlined 3-tab hub (Study / Library / Stats & Settings) with an immersive focus session view.
+- New words progress through 10-word interleaved 4-stage mastery (recognition, listening, context cloze, spelling) with one-tap Mark Known and automatic fallback when examples are missing.
+- Due reviews use FSRS-inspired adaptive stability scheduling with single-question precision checks while preserving existing user progress.
+- Added real US/UK human studio pronunciation audio with local caching across macOS, iOS, Android, and Web, with automatic offline TTS fallback.
+- Eliminated idle per-frame backdrop repaints behind BackdropFilter and fixed rapid card-switch audio race conditions.
 
 ### 4.0.4 preview motion and Windows interface
 
@@ -181,15 +191,15 @@ Use the [official download section](https://lexora.12323456.xyz/#download) for b
 | Platform | Package | Requirement | Download |
 | --- | --- | --- | --- |
 | iOS / iPadOS Beta | Unsigned IPA (self-signing required) | iOS / iPadOS 15+ | [Beta download](https://lexora.12323456.xyz/#download) |
-| Android | APK | Android 8.0+ | [Official mirror](https://lexora.12323456.xyz/downloads/lexora-android-v4.0.4.apk) |
-| macOS | Drag-to-install DMG | macOS 12+ | [Official mirror](https://lexora.12323456.xyz/downloads/lexora-macos-v4.0.4.dmg) |
-| Windows | Setup EXE (launch option checked by default) | Windows 10 / 11 | [Official mirror](https://lexora.12323456.xyz/downloads/lexora-windows-v4.0.4-setup.exe) |
-| Linux | tar.gz | 64-bit Linux | [Official mirror](https://lexora.12323456.xyz/downloads/lexora-linux-v4.0.4.tar.gz) |
+| Android | APK | Android 8.0+ | [Official mirror](https://lexora.12323456.xyz/downloads/lexora-android-v4.1.0.apk) |
+| macOS | Drag-to-install DMG | macOS 12+ | [Official mirror](https://lexora.12323456.xyz/downloads/lexora-macos-v4.1.0.dmg) |
+| Windows | Setup EXE (launch option checked by default) | Windows 10 / 11 | [Official mirror](https://lexora.12323456.xyz/downloads/lexora-windows-v4.1.0-setup.exe) |
+| Linux | tar.gz | 64-bit Linux | [Official mirror](https://lexora.12323456.xyz/downloads/lexora-linux-v4.1.0.tar.gz) |
 
 > [!IMPORTANT]
 > Android v0.2.0 used an ephemeral build signature whose private key cannot be recovered. Moving to the stable v0.3.0 signing key therefore requires one uninstall and reinstall. From v0.3.0 onward, future APKs use the same release key and install directly over the existing app. Export any PDFs you need before removing v0.2.0.
 
-Every release filename contains its version, such as `lexora-android-v4.0.4.apk`, so old and new installers remain easy to distinguish. The website keeps 3.2.5 and 3.1.0 under Previous versions, and both remain in R2. In-app updates prefer Cloudflare R2 and verify download completeness plus SHA-256 before opening an installer.
+Every release filename contains its version, such as `lexora-android-v4.1.0.apk`, so old and new installers remain easy to distinguish. The website keeps 3.2.5 and 3.1.0 under Previous versions, and both remain in R2. In-app updates prefer Cloudflare R2 and verify download completeness plus SHA-256 before opening an installer.
 
 ## Three steps to a vocabulary book
 

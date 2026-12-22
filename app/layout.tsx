@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "@fontsource-variable/manrope/wght.css";
 import "./globals.css";
+import { SpotlightTracker } from "./components/spotlight-tracker";
 import releaseManifest from "../public/version.json";
 
 export const metadata: Metadata = {
@@ -94,6 +95,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
     </head>
-    <body>{children}</body>
+    <body><SpotlightTracker />{children}</body>
   </html>;
 }

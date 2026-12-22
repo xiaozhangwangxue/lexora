@@ -14,11 +14,14 @@ class LexoraWordmark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = Theme.of(context).brightness == Brightness.dark
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ink = isDark
         ? const Color(0xFFF7F8FB)
         : const Color(0xFF10131D);
     const mint = Color(0xFF68E6C0);
-    const blue = Color(0xFF2444C8);
+    final blue = isDark
+        ? const Color(0xFF8AA8FF)
+        : const Color(0xFF2444C8);
     final style = TextStyle(
       fontFamily: 'Manrope',
       fontSize: fontSize,

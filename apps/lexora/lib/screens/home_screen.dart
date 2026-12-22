@@ -10,6 +10,7 @@ import '../services/document_import_service.dart';
 import '../services/haptic_service.dart';
 import '../services/pdf_service.dart';
 import '../services/pdf_settings_service.dart';
+import '../widgets/lexora_glass.dart';
 import '../widgets/lexora_wordmark.dart';
 
 enum WordSort { custom, alphabetical, length, difficulty }
@@ -252,9 +253,11 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final strings = AppLocalizations.of(context);
     final isMac = Platform.isMacOS;
-    final itemRadius = isMac ? 12.0 : 20.0;
+    final isApple = LexoraPalette.isApplePlatform(context);
+    final itemRadius = isApple ? 16.0 : 16.0;
     return SafeArea(
       child: Center(
         child: ConstrainedBox(
@@ -262,125 +265,163 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Padding(
             padding: EdgeInsets.fromLTRB(
               isMac ? 36 : 20,
-              isMac ? 24 : 24,
+              isMac ? 28 : 20,
               isMac ? 36 : 20,
               16,
             ),
             child: Column(
               children: [
-                if (!isMac) const Spacer() else const SizedBox(height: 8),
-                Align(
-                  alignment: isMac ? Alignment.centerLeft : Alignment.center,
-                  child: LexoraWordmark(
-                    fontSize: isMac ? 38 : 42,
-                    alignment: isMac ? TextAlign.left : TextAlign.center,
-                    hero: true,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Align(
-                  alignment: isMac ? Alignment.centerLeft : Alignment.center,
-                  child: Text(
-                    strings.tagline,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                if (!isMac && _words.isEmpty)
+                  const SizedBox(height: 12)
+                else
+                  const SizedBox(height: 4),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          LexoraWordmark(
+                            fontSize: isMac ? 36 : 38,
+                            alignment: TextAlign.left,
+                            hero: true,
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            strings.tagline,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
+                    if (_words.isNotEmpty)
+                      LexoraBadgePill(
+                        label: strings.termCount(_words.length),
+                        icon: Icons.auto_stories_rounded,
+                        highlighted: true,
+                      ),
+                  ],
                 ),
-                SizedBox(height: isMac ? 20 : 24),
-                TextField(
-                  controller: _controller,
-                  focusNode: _focusNode,
-                  autofocus: false,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: _addWord,
-                  decoration: InputDecoration(
-                    hintText: strings.inputHint,
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: IconButton(
-                      tooltip: strings.addWord,
-                      onPressed: _addWord,
-                      icon: const Icon(Icons.keyboard_return_rounded),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Wrap(
-                    spacing: 10,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                const SizedBox(height: 18),
+                LexoraGlassSurface(
+                  elevated: true,
+                  borderBeam: true,
+                  padding: const EdgeInsets.all(16),
+                  borderRadius: BorderRadius.circular(isApple ? 22 : 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      OutlinedButton.icon(
-                        onPressed: _importing ? null : _importFiles,
-                        icon: _importing
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.upload_file_rounded),
-                        label: Text(
-                          _importing
-                              ? strings.importingFile
-                              : strings.importFile,
+                      TextField(
+                        controller: _controller,
+                        focusNode: _focusNode,
+                        autofocus: false,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: _addWord,
+                        decoration: InputDecoration(
+                          hintText: strings.inputHint,
+                          prefixIcon: const Icon(Icons.add_circle_outline_rounded),
+                          suffixIcon: IconButton(
+                            tooltip: strings.addWord,
+                            onPressed: _addWord,
+                            icon: const Icon(Icons.keyboard_return_rounded),
+                          ),
                         ),
                       ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: _importing ? null : _importFiles,
+                            icon: _importing
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.upload_file_rounded, size: 18),
+                            label: Text(
+                              _importing
+                                  ? strings.importingFile
+                                  : strings.importFile,
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: widget.onCustomizePdf,
+                            icon: const Icon(Icons.tune_rounded, size: 18),
+                            label: Text(
+                              '${strings.pdfSettings} · '
+                              '${_fontSizeLabel(strings, widget.settings.fontSize)} · '
+                              '${_exampleLabel(strings, widget.settings.exampleAmount)}',
+                            ),
+                          ),
+                          if (_words.isNotEmpty)
+                            TextButton.icon(
+                              onPressed: () {
+                                setState(() {
+                                  _words.clear();
+                                  _sort = WordSort.custom;
+                                });
+                                _emitWords();
+                              },
+                              icon: const Icon(Icons.clear_all_rounded, size: 18),
+                              label: Text(strings.isZh ? '清空列表' : 'Clear all'),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
                       Text(
                         strings.importFileHint,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        height: isMac ? 46 : 50,
+                        child: FilledButton.icon(
+                          onPressed: _words.isEmpty || widget.generationRunning
+                              ? null
+                              : _generate,
+                          icon: widget.generationRunning
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.auto_awesome_rounded),
+                          label: Text(
+                            widget.generationRunning
+                                ? strings.generationInProgress
+                                : _words.isEmpty
+                                ? strings.generate
+                                : '${strings.generate} (${_words.length})',
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  height: isMac ? 44 : 50,
-                  child: FilledButton.icon(
-                    onPressed: _words.isEmpty || widget.generationRunning
-                        ? null
-                        : _generate,
-                    icon: widget.generationRunning
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.auto_awesome_rounded),
-                    label: Text(
-                      widget.generationRunning
-                          ? strings.generationInProgress
-                          : strings.generate,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: widget.onCustomizePdf,
-                    icon: const Icon(Icons.tune_rounded),
-                    label: Text(
-                      '${strings.pdfSettings}  ·  '
-                      '${_fontSizeLabel(strings, widget.settings.fontSize)}  ·  '
-                      '${_exampleLabel(strings, widget.settings.exampleAmount)}',
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
                 if (_words.isNotEmpty)
                   Row(
                     children: [
                       Expanded(
                         child: Text(
                           strings.termCount(_words.length),
-                          style: theme.textTheme.titleSmall,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                       PopupMenuButton<WordSort>(
@@ -485,38 +526,87 @@ class _HomeScreenState extends State<HomeScreen> {
                                 padding: const EdgeInsets.only(right: 24),
                                 alignment: Alignment.centerRight,
                                 decoration: BoxDecoration(
-                                  color: theme.colorScheme.error,
+                                  color: scheme.error,
                                   borderRadius: BorderRadius.circular(
                                     itemRadius,
                                   ),
                                 ),
                                 child: Icon(
                                   Icons.delete_outline,
-                                  color: theme.colorScheme.onError,
+                                  color: scheme.onError,
                                 ),
                               ),
-                              child: Card(
+                              child: LexoraGlassSurface(
                                 margin: const EdgeInsets.only(bottom: 8),
+                                borderRadius: BorderRadius.circular(itemRadius),
                                 child: ListTile(
-                                  leading: CircleAvatar(
-                                    child: Text('${index + 1}'),
+                                  contentPadding: const EdgeInsets.fromLTRB(
+                                    14,
+                                    4,
+                                    6,
+                                    4,
+                                  ),
+                                  leading: Container(
+                                    width: 34,
+                                    height: 34,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: scheme.primary.withValues(
+                                        alpha: .11,
+                                      ),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      '${index + 1}',
+                                      style: theme.textTheme.labelLarge
+                                          ?.copyWith(
+                                            color: scheme.primary,
+                                            fontWeight: FontWeight.w700,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                    ),
                                   ),
                                   title: Text(
                                     word,
                                     style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                   subtitle: Text(
                                     '${strings.characters(word.replaceAll(' ', '').length)}'
                                     '${word.contains(' ') ? ' · ${strings.phrase}' : ''}',
-                                  ),
-                                  trailing: ReorderableDelayedDragStartListener(
-                                    index: index,
-                                    child: const Padding(
-                                      padding: EdgeInsets.all(10),
-                                      child: Icon(Icons.drag_indicator_rounded),
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
                                     ),
+                                  ),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        tooltip: strings.delete,
+                                        icon: Icon(
+                                          Icons.close_rounded,
+                                          size: 18,
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                        onPressed: () {
+                                          setState(() => _words.remove(word));
+                                          _emitWords();
+                                        },
+                                      ),
+                                      ReorderableDelayedDragStartListener(
+                                        index: index,
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(8),
+                                          child: Icon(
+                                            Icons.drag_indicator_rounded,
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),

@@ -1,13 +1,22 @@
+import AVFoundation
 import Cocoa
 import Darwin
 import FlutterMacOS
 import SwiftUI
 
 class MainFlutterWindow: NSWindow {
+  private var audioBridge: LexoraAudioPlayerBridge?
+
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     flutterViewController.backgroundColor = .clear
     RegisterGeneratedPlugins(registry: flutterViewController)
+
+    let audioChannel = FlutterMethodChannel(
+      name: "lexora/audio-player",
+      binaryMessenger: flutterViewController.engine.binaryMessenger
+    )
+    audioBridge = LexoraAudioPlayerBridge(channel: audioChannel)
 
     title = "Lexora"
     titleVisibility = .hidden
@@ -173,6 +182,7 @@ private struct FlutterControllerContainer: NSViewControllerRepresentable {
 private struct LexoraNativeShell: View {
   let flutterViewController: FlutterViewController
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.colorScheme) private var colorScheme
   @StateObject private var navigation: LexoraNavigationModel
   @State private var prefersExpandedSidebar = true
   @State private var isLiveResizing = false
@@ -200,7 +210,7 @@ private struct LexoraNativeShell: View {
             value: expanded
           )
         FlutterControllerContainer(controller: flutterViewController)
-          .background(Color(nsColor: .windowBackgroundColor).opacity(0.72))
+          .background(Color(nsColor: .windowBackgroundColor).opacity(0.46))
           .clipShape(Rectangle())
       }
       // Keep the native material alive during live resize. The minimum window
@@ -252,8 +262,18 @@ private struct LexoraNativeShell: View {
       .padding(.top, 42)
       .padding(.bottom, 16)
 
-      ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-        navigationButton(index: index, item: item, expanded: expanded)
+      if #available(macOS 26.0, *) {
+        GlassEffectContainer(spacing: 6) {
+          VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+              navigationButton(index: index, item: item, expanded: expanded)
+            }
+          }
+        }
+      } else {
+        ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+          navigationButton(index: index, item: item, expanded: expanded)
+        }
       }
 
       Spacer(minLength: 12)
@@ -326,6 +346,14 @@ private struct LexoraNativeShell: View {
     expanded: Bool
   ) -> some View {
     let selected = navigation.selectedPage == index
+    let isDark = colorScheme == .dark
+    let activeTint = isDark
+      ? Color(red: 0.65, green: 0.78, blue: 1.0)
+      : Color(red: 0.141, green: 0.267, blue: 0.784)
+    let inactiveTint = isDark ? Color.white.opacity(0.76) : Color.secondary
+    let selectedFill = isDark
+      ? Color(red: 0.48, green: 0.65, blue: 1.0).opacity(0.22)
+      : Color(red: 0.141, green: 0.267, blue: 0.784).opacity(0.11)
     let button = Button {
       navigation.select(index)
     } label: {
@@ -344,22 +372,22 @@ private struct LexoraNativeShell: View {
             )
         }
       }
-      .foregroundStyle(selected ? Color.primary : Color.secondary)
+      .foregroundStyle(selected ? activeTint : inactiveTint)
       .frame(maxWidth: .infinity, alignment: expanded ? .leading : .center)
       .frame(height: 42)
       .padding(.horizontal, expanded ? 12 : 0)
       .background(
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-          .fill(selected ? Color.primary.opacity(0.075) : Color.clear)
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+          .fill(selected ? selectedFill : Color.clear)
       )
-      .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+      .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
     .buttonStyle(.plain)
     .help(localized(item.zh, item.en))
     if #available(macOS 26.0, *), selected {
       button.glassEffect(
         .regular.interactive(),
-        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
       )
     } else {
       button
@@ -711,6 +739,79 @@ private struct NavigationItem {
   let selectedSymbol: String
 }
 
+private final class LexoraAudioPlayerBridge: NSObject, AVAudioPlayerDelegate {
+  private var player: AVAudioPlayer?
+  private var pendingResult: FlutterResult?
+
+  init(channel: FlutterMethodChannel) {
+    super.init()
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self else {
+        result(nil)
+        return
+      }
+      switch call.method {
+      case "playFile":
+        guard
+          let args = call.arguments as? [String: Any],
+          let path = args["path"] as? String
+        else {
+          result(FlutterError(code: "invalid_args", message: "Missing audio path", details: nil))
+          return
+        }
+        let rate = Float((args["rate"] as? NSNumber)?.doubleValue ?? 1.0)
+        self.playFile(at: path, rate: rate, result: result)
+      case "stop":
+        self.stopCurrent()
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  private func playFile(at path: String, rate: Float, result: @escaping FlutterResult) {
+    DispatchQueue.main.async {
+      self.stopCurrent()
+      do {
+        let player = try AVAudioPlayer(contentsOf: URL(fileURLWithPath: path))
+        player.delegate = self
+        player.enableRate = true
+        player.rate = min(max(rate, 0.5), 2.0)
+        player.prepareToPlay()
+        self.player = player
+        self.pendingResult = result
+        if !player.play() {
+          self.pendingResult = nil
+          self.player = nil
+          result(FlutterError(code: "play_failed", message: "AVAudioPlayer failed to start", details: nil))
+        }
+      } catch {
+        result(FlutterError(code: "load_failed", message: error.localizedDescription, details: nil))
+      }
+    }
+  }
+
+  private func stopCurrent() {
+    player?.stop()
+    player = nil
+    if let pending = pendingResult {
+      pendingResult = nil
+      pending(true)
+    }
+  }
+
+  func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+    if self.player === player {
+      self.player = nil
+    }
+    if let pending = pendingResult {
+      pendingResult = nil
+      pending(flag)
+    }
+  }
+}
+
 private struct NativeAppMark: View {
   private var mark: some View {
     Image(nsImage: NSApp.applicationIconImage)
@@ -737,15 +838,32 @@ private struct NativeAppMark: View {
 }
 
 private struct LexoraBackdrop: View {
+  private static let brandBlue = Color(red: 0.141, green: 0.267, blue: 0.784)
+  private static let brandMint = Color(red: 0.086, green: 0.722, blue: 0.604)
+
   var body: some View {
     ZStack {
       LegacyVisualEffect(material: .underWindowBackground)
         .ignoresSafeArea()
+      RadialGradient(
+        colors: [Self.brandBlue.opacity(0.13), .clear],
+        center: .topLeading,
+        startRadius: 20,
+        endRadius: 520
+      )
+      .ignoresSafeArea()
+      RadialGradient(
+        colors: [Self.brandMint.opacity(0.09), .clear],
+        center: .bottomTrailing,
+        startRadius: 20,
+        endRadius: 460
+      )
+      .ignoresSafeArea()
       LinearGradient(
         colors: [
-          Color.accentColor.opacity(0.08),
-          Color(nsColor: .windowBackgroundColor).opacity(0.58),
-          Color.cyan.opacity(0.035),
+          Color.white.opacity(0.06),
+          Color(nsColor: .windowBackgroundColor).opacity(0.42),
+          Self.brandBlue.opacity(0.04),
         ],
         startPoint: .topLeading,
         endPoint: .bottomTrailing

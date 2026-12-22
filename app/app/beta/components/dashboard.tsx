@@ -5,11 +5,12 @@ import { buildStudyQueue, laterDueCount } from "../domain/queue";
 import { calculateOverallStats, calculateStreak, calculateTodayStats, groupReviewLogsByWord } from "../domain/stats";
 import { isWeakWord } from "../domain/weak";
 import { createReviewState } from "../domain/scheduler";
+import type { SessionFocus } from "../domain/types";
 import { useBetaStore } from "../store";
 import styles from "../beta.module.css";
 
-export function Dashboard({ openStudy, openLibrary }: { openStudy(): void; openLibrary(): void }) {
-  const { state, libraryWords, loaded, activeSession, startStudy, enriching, pendingEnrichmentCount } = useBetaStore();
+export function Dashboard({ openStudy, openLibrary }: { openStudy(focus?: SessionFocus, wordIds?: string[], title?: string): void; openLibrary(): void }) {
+  const { state, libraryWords, loaded, activeSession, enriching, pendingEnrichmentCount } = useBetaStore();
   const now = new Date();
   const reviewStates = { ...state.reviewStates };
   for (const word of libraryWords) reviewStates[word.id] ??= createReviewState(word.id, word.createdAt);
@@ -22,9 +23,8 @@ export function Dashboard({ openStudy, openLibrary }: { openStudy(): void; openL
   const streak = calculateStreak(state.dailySummaries, now);
   const logsByWord = groupReviewLogsByWord(state.reviewLogs);
 
-  function begin(wordIds?: string[]) {
-    const session = startStudy(undefined, wordIds, "new");
-    if (session) openStudy();
+  function begin(wordIds?: string[], focus: SessionFocus = "mixed", title = "今日混合学习") {
+    openStudy(focus, wordIds, title);
   }
 
   const weakIds = libraryWords.filter((word) => {
@@ -43,7 +43,12 @@ export function Dashboard({ openStudy, openLibrary }: { openStudy(): void; openL
         <Metric icon={<FiClock />} label="稍后复习" value={later.count} />
         <Metric icon={<FiCheckCircle />} label="今日已完成" value={today.completedTaskCount} />
       </div>
-      <button className={styles.studyButton} disabled={activeSession?.focus !== "new" && queue.length === 0} onClick={() => begin()}>{activeSession?.focus === "new" ? "继续今日学习" : queue.length ? "开始今日学习" : "今日新词已完成"}<FiArrowRight /></button>
+      <button className={styles.studyButton} disabled={dueCount + newCount === 0} onClick={() => begin(undefined, "mixed", "今日混合学习")}>{dueCount + newCount > 0 ? "开始今日学习（四阶段通关）" : "今日任务已完成"}<FiArrowRight /></button>
+      <div style={{ display: "flex", gap: "0.55rem", flexWrap: "wrap" }}>
+        <button className={styles.secondaryButton} disabled={newCount === 0} onClick={() => begin(undefined, "new", "新词四阶段通关")}>仅学新词 ({newCount})</button>
+        <button className={styles.secondaryButton} disabled={dueCount === 0} onClick={() => begin(undefined, "review", "到期复习巩固")}>仅复习到期 ({dueCount})</button>
+        <button className={styles.secondaryButton} disabled={!weakIds.length} onClick={() => begin(weakIds, "mixed", "薄弱词专项突破")}>薄弱词专项 ({weakIds.length})</button>
+      </div>
       {pendingEnrichmentCount > 0 && <p className={styles.enrichmentHint}>{enriching ? `正在联网补全 ${pendingEnrichmentCount} 个词条，补全后会自动加入学习。` : `还有 ${pendingEnrichmentCount} 个词条缺少可靠双语释义，暂不进入学习。`}</p>}
       {!libraryWords.length && <button className={styles.secondaryButton} onClick={openLibrary}>先选择学习内容</button>}
     </section>

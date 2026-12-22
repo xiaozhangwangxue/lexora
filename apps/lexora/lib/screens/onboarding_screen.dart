@@ -81,12 +81,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           width: 104,
                           height: 104,
                           decoration: BoxDecoration(
-                            color: theme.colorScheme.primaryContainer,
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                theme.colorScheme.primary.withValues(
+                                  alpha: .16,
+                                ),
+                                theme.colorScheme.secondary.withValues(
+                                  alpha: .14,
+                                ),
+                              ],
+                            ),
                             borderRadius: BorderRadius.circular(30),
+                            border: Border.all(
+                              color: theme.colorScheme.primary.withValues(
+                                alpha: .20,
+                              ),
+                            ),
                           ),
                           child: Icon(
                             page.$1,
-                            size: 52,
+                            size: 48,
                             color: theme.colorScheme.primary,
                           ),
                         ),

@@ -7,6 +7,8 @@ import { createEmptyBetaState, dictionaryEntryToWord } from "./data/migration";
 import { applyReviewSubmission, ensureTodaySummary, loadBetaState, removeWord, saveBetaState, upsertWord } from "./data/repository";
 import { localDateKey } from "./domain/time";
 import { createReviewState } from "./domain/scheduler";
+import { scheduleFsrsReview } from "./domain/four-stage";
+import { buildDailySummary } from "./domain/stats";
 import { loadLearningPack } from "./services/learning-packs";
 import { clearEnrichmentCache, enrichmentCacheCount, readEnrichmentCache, writeEnrichmentCache } from "./services/enrichment-cache";
 import { coreDictionaryEntry } from "../dictionary-core";
@@ -53,6 +55,7 @@ type BetaStoreValue = {
   clearLocalEnrichmentCache(): Promise<void>;
   revealItem(sessionId: string, itemId: string): void;
   submitReview(input: SubmitInput): void;
+  commitFourStageWord(input: { wordId: string; mistakesInGroup: number; usedHint: boolean; reviewMode: ReviewMode; markMastered?: boolean }): void;
   refreshCompletedSession(sessionId: string): StudySession | null;
 };
 
@@ -280,6 +283,62 @@ export function BetaProvider({ children }: { children: ReactNode }) {
     commit(result.state);
   }, [commit, state]);
 
+  const commitFourStageWord = useCallback((input: {
+    wordId: string;
+    mistakesInGroup: number;
+    usedHint: boolean;
+    reviewMode: ReviewMode;
+    markMastered?: boolean;
+  }) => {
+    const now = new Date();
+    const key = localDateKey(now);
+    const existing = state.reviewStates[input.wordId] ?? createReviewState(input.wordId, now.toISOString());
+    const nextReview = scheduleFsrsReview({
+      state: existing,
+      mistakesInGroup: input.mistakesInGroup,
+      usedHint: input.usedHint,
+      reviewMode: input.reviewMode,
+      reviewedAt: now,
+      markMastered: input.markMastered,
+    });
+    const rating: ReviewRating = input.markMastered ? "good" : input.mistakesInGroup >= 2 ? "again" : (input.mistakesInGroup === 1 || input.usedHint) ? "hard" : "good";
+    const log = {
+      id: `log-${input.wordId}-${now.getTime()}`,
+      submissionId: `fsrs-${input.wordId}-${now.getTime()}`,
+      wordId: input.wordId,
+      sessionId: `four-stage-${key}`,
+      reviewMode: input.reviewMode,
+      rating,
+      answerCorrect: input.mistakesInGroup === 0,
+      usedHint: input.usedHint,
+      statusBefore: existing.status,
+      statusAfter: nextReview.status,
+      intervalBeforeMinutes: existing.intervalMinutes,
+      intervalAfterMinutes: nextReview.intervalMinutes,
+      reviewedAt: now.toISOString(),
+      localDateKey: key,
+    };
+    const logs = [...state.reviewLogs, log];
+    const prevSummary = state.dailySummaries[key];
+    const wasDue = existing.status !== "new" && new Date(existing.dueAt) <= now;
+    const dueCompleted = (prevSummary?.dueCompletedCount ?? 0) + (wasDue ? 1 : 0);
+    const summary = buildDailySummary({
+      dateKey: key,
+      dueCountAtDayStart: prevSummary?.dueCountAtDayStart ?? (wasDue ? 1 : 0),
+      dueCompletedCount: dueCompleted,
+      logs,
+      now,
+    });
+    const extraWord = libraryWords.find((w) => w.id === input.wordId && !state.words.some((saved) => saved.id === w.id));
+    commit({
+      ...state,
+      words: extraWord ? [...state.words, extraWord] : state.words,
+      reviewStates: { ...state.reviewStates, [input.wordId]: nextReview },
+      reviewLogs: logs,
+      dailySummaries: { ...state.dailySummaries, [key]: summary },
+    });
+  }, [commit, libraryWords, state]);
+
   const refreshCompletedSession = useCallback((sessionId: string) => {
     const session = state.sessions.find((item) => item.id === sessionId);
     if (!session) return null;
@@ -293,7 +352,7 @@ export function BetaProvider({ children }: { children: ReactNode }) {
   const value = useMemo<BetaStoreValue>(() => ({ state, loaded, error, activeSession, packWords, libraryWords, enriching, enrichmentCompleted, enrichmentTotal, pendingEnrichmentCount: state.settings.selectedHistoryWordIds.filter((id) => {
     const word = state.words.find((item) => item.id === id);
     return !word || !isStudyReady(word);
-  }).length, enrichmentCacheEntries, saveWord, importDictionaryWord, deleteWord, toggleImportant, updateSettings, startStudy, reloadLearningPacks, refreshEnrichment, confirmAddedTerms, selectGeneratedBook, clearLocalEnrichmentCache, revealItem, submitReview, refreshCompletedSession }), [state, loaded, error, activeSession, packWords, libraryWords, enriching, enrichmentCompleted, enrichmentTotal, enrichmentCacheEntries, saveWord, importDictionaryWord, deleteWord, toggleImportant, updateSettings, startStudy, reloadLearningPacks, refreshEnrichment, confirmAddedTerms, selectGeneratedBook, clearLocalEnrichmentCache, revealItem, submitReview, refreshCompletedSession]);
+  }).length, enrichmentCacheEntries, saveWord, importDictionaryWord, deleteWord, toggleImportant, updateSettings, startStudy, reloadLearningPacks, refreshEnrichment, confirmAddedTerms, selectGeneratedBook, clearLocalEnrichmentCache, revealItem, submitReview, commitFourStageWord, refreshCompletedSession }), [state, loaded, error, activeSession, packWords, libraryWords, enriching, enrichmentCompleted, enrichmentTotal, enrichmentCacheEntries, saveWord, importDictionaryWord, deleteWord, toggleImportant, updateSettings, startStudy, reloadLearningPacks, refreshEnrichment, confirmAddedTerms, selectGeneratedBook, clearLocalEnrichmentCache, revealItem, submitReview, commitFourStageWord, refreshCompletedSession]);
   return <BetaStore.Provider value={value}>{children}</BetaStore.Provider>;
 }
 

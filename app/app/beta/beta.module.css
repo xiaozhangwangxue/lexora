@@ -1,18 +1,18 @@
 .unifiedShell {
-  --ink: #1d1d1f;
-  --muted: #6e6e73;
-  --line: rgba(64, 68, 82, .13);
-  --surface: rgba(255, 255, 255, .9);
-  --primary: #4d5fc7;
-  --primary-dark: #34449e;
-  --teal: #169589;
+  --ink: #0f172a;
+  --muted: #5b657a;
+  --line: rgba(36, 68, 200, .12);
+  --surface: rgba(255, 255, 255, .74);
+  --primary: #2444c8;
+  --primary-dark: #172c82;
+  --teal: #16b89a;
   min-height: 100dvh;
   padding: .75rem;
   color: var(--ink);
   background:
-    radial-gradient(circle at 16% -8%, rgba(115, 136, 236, .2), transparent 31rem),
-    radial-gradient(circle at 92% 8%, rgba(89, 205, 185, .14), transparent 28rem),
-    #e8eaf0;
+    radial-gradient(circle at 14% -8%, rgba(36, 68, 200, .18), transparent 34rem),
+    radial-gradient(circle at 90% 8%, rgba(22, 184, 154, .14), transparent 30rem),
+    #eef2fa;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
 }
 
@@ -22,11 +22,16 @@
   overflow: clip;
   display: grid;
   grid-template-rows: 4rem minmax(calc(100dvh - 5.5rem), auto);
-  border: 1px solid rgba(255, 255, 255, .86);
-  border-radius: 1.25rem;
-  background: rgba(246, 247, 251, .93);
-  box-shadow: 0 1.5rem 4.5rem rgba(38, 43, 60, .17), 0 .15rem .5rem rgba(36, 40, 54, .08);
-  transition: grid-template-columns 220ms cubic-bezier(.23, 1, .32, 1);
+  border: 1px solid rgba(255, 255, 255, .88);
+  border-radius: 1.35rem;
+  background: rgba(245, 247, 252, .84);
+  backdrop-filter: blur(32px) saturate(180%);
+  -webkit-backdrop-filter: blur(32px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .92),
+    0 1.6rem 4.8rem rgba(15, 23, 42, .14),
+    0 .15rem .5rem rgba(36, 68, 200, .06);
+  transition: grid-template-columns 220ms cubic-bezier(.22, 1, .36, 1);
 }
 .sidebarExpanded { grid-template-columns: 13.75rem minmax(0, 1fr); }
 .sidebarCompact { grid-template-columns: 4.75rem minmax(0, 1fr); }
@@ -125,9 +130,14 @@
 .mainTabs button:focus-visible,
 .learningTabs button:focus-visible { outline: 2px solid rgba(77, 95, 199, .45); outline-offset: 2px; }
 .mainTabs .selectedTopTab {
-  color: #253574;
-  background: rgba(255, 255, 255, .96);
-  box-shadow: 0 .18rem .65rem rgba(45, 51, 76, .12), inset 0 0 0 1px rgba(77, 95, 199, .08);
+  color: var(--primary);
+  background: rgba(255, 255, 255, .88);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .95),
+    0 .2rem .75rem rgba(23, 44, 130, .10),
+    inset 0 0 0 1px rgba(36, 68, 200, .12);
 }
 .sidebarToggle { margin-top: auto; }
 .sidebarCompact .mainTabs button { justify-content: center; padding-inline: .5rem; }
@@ -160,16 +170,26 @@
   top: 4.75rem;
   z-index: 45;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: .25rem;
   padding: .3rem;
-  border: 1px solid rgba(65, 69, 84, .1);
-  border-radius: 1rem;
-  background: #eceef4;
-  box-shadow: 0 .45rem 1.4rem rgba(43, 48, 66, .08);
+  border: 1px solid rgba(255, 255, 255, .82);
+  border-radius: 1.05rem;
+  background: rgba(236, 240, 249, .72);
+  backdrop-filter: blur(24px) saturate(175%);
+  -webkit-backdrop-filter: blur(24px) saturate(175%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .88),
+    0 .45rem 1.4rem rgba(15, 23, 42, .07);
 }
-.learningTabs button { min-height: 2.75rem; padding: .55rem .6rem; display: flex; align-items: center; justify-content: center; gap: .42rem; border-radius: .72rem; }
-.learningTabs .selectedLearningTab { color: #273a82; background: #fff; box-shadow: 0 .2rem .75rem rgba(45, 52, 82, .12); }
+.learningTabs button { min-height: 2.75rem; padding: .55rem .6rem; display: flex; align-items: center; justify-content: center; gap: .42rem; border-radius: .76rem; }
+.learningTabs .selectedLearningTab {
+  color: var(--primary);
+  background: rgba(255, 255, 255, .95);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 .2rem .75rem rgba(23, 44, 130, .11);
+}
 .learningContent { padding-top: 1.35rem; animation: unifiedContentIn 190ms cubic-bezier(.22, .72, .24, 1); }
 @keyframes unifiedContentIn { from { opacity: 0; transform: translateY(.3rem); } }
 
@@ -228,17 +248,65 @@
 .dateBadge { color: var(--muted); background: rgba(255,255,255,.72); border: 1px solid var(--line); padding: .65rem .9rem; border-radius: 1rem; font-weight: 700; white-space: nowrap; }
 
 .primaryButton, .secondaryButton, .studyButton, .revealButton { border: 0; border-radius: 1rem; padding: .82rem 1.05rem; font: inherit; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; transition: transform 120ms ease-out, box-shadow 160ms ease-out, background 160ms ease-out; }
-.primaryButton, .studyButton { color: white; background: linear-gradient(135deg, #586bd4, #4052b3); box-shadow: 0 .65rem 1.5rem rgba(65, 81, 176, .2); }
-.secondaryButton { color: var(--primary-dark); background: rgba(77,95,199,.09); }
+.primaryButton, .studyButton {
+  color: white;
+  background: linear-gradient(135deg, #2b4ee0, #1b36a8);
+  box-shadow: 0 .65rem 1.5rem rgba(36, 68, 200, .24);
+}
+.secondaryButton { color: var(--primary-dark); background: rgba(36, 68, 200, .09); }
 .primaryButton:active, .secondaryButton:active, .studyButton:active, .revealButton:active { transform: scale(.98); }
 .primaryButton:disabled, .studyButton:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
 .textLink { color: var(--primary); font-weight: 750; }
 
 .heroCard, .panel, .settingsSection, .editorSection, .lookupBar {
-  border: 1px solid rgba(66, 76, 112, .1);
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .86);
   background: var(--surface);
-  box-shadow: 0 1.2rem 3rem rgba(50, 58, 92, .07);
-  border-radius: 1.6rem;
+  backdrop-filter: blur(24px) saturate(175%);
+  -webkit-backdrop-filter: blur(24px) saturate(175%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .92),
+    0 1.1rem 2.8rem rgba(15, 23, 42, .065);
+  border-radius: 1.5rem;
+  --spot-x: 50%;
+  --spot-y: 50%;
+  --spot-opacity: 0;
+}
+.heroCard::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--beam-angle, 0deg),
+    transparent 0deg,
+    transparent 230deg,
+    rgba(36, 68, 200, .65) 285deg,
+    rgba(22, 184, 154, .85) 330deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: lexoraBorderBeamSpin 10s linear infinite;
+}
+.heroCard::after, .panel::after, .settingsSection::after, .editorSection::after, .lookupBar::after, .metric::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--spot-opacity, 0);
+  transition: opacity 220ms cubic-bezier(.22, 1, .36, 1);
+  background: radial-gradient(
+    360px circle at var(--spot-x) var(--spot-y),
+    rgba(36, 68, 200, .12),
+    rgba(22, 184, 154, .06) 40%,
+    transparent 72%
+  );
 }
 .heroCard { padding: clamp(1rem, 3vw, 2rem); background: linear-gradient(135deg, rgba(239,241,255,.95), rgba(236,250,247,.92)); display: grid; gap: 1.2rem; }
 .heroNumbers { display: grid; grid-template-columns: repeat(4, 1fr); gap: .8rem; }

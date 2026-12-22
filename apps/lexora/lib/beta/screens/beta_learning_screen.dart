@@ -3,13 +3,15 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../../widgets/lexora_glass.dart';
 import '../controllers/beta_controller.dart';
+import '../domain/four_stage_engine.dart';
 import '../models/learning_models.dart';
 import 'dashboard_page.dart';
+import 'four_stage_study_page.dart';
 import 'learning_settings_page.dart';
 import 'library_page.dart';
 import 'stats_page.dart';
-import 'study_page.dart';
 
 class BetaLearningScreen extends StatefulWidget {
   const BetaLearningScreen({super.key, this.active = true, this.controller});
@@ -24,8 +26,12 @@ class BetaLearningScreen extends StatefulWidget {
 class _BetaLearningScreenState extends State<BetaLearningScreen>
     with WidgetsBindingObserver {
   late final BetaController _controller = widget.controller ?? BetaController();
-  int _index = 0;
+  int _index = 0; // 0: 学习, 1: 词库, 2: 统计与设置
   bool _initialized = false;
+  FourStageGroupSession? _activeGroup;
+  String _activeGroupTitle = '今日学习';
+  SessionFocus _lastFocus = SessionFocus.mixed;
+  Set<String>? _lastRestrictIds;
 
   @override
   void initState() {
@@ -65,6 +71,36 @@ class _BetaLearningScreenState extends State<BetaLearningScreen>
     setState(() => _index = index);
   }
 
+  void _launchGroup({
+    SessionFocus focus = SessionFocus.mixed,
+    Set<String>? restrictToWordIds,
+    String title = '今日学习',
+  }) {
+    final group = _controller.createGroupSession(
+      focus: focus,
+      restrictToWordIds: restrictToWordIds,
+      groupSize: 10,
+    );
+    if (group.isCompleted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            focus == SessionFocus.reviews
+                ? '当前没有到期复习词条。'
+                : '当前没有可学习的词条，请先在「词库」添加或启用词书。',
+          ),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _lastFocus = focus;
+      _lastRestrictIds = restrictToWordIds;
+      _activeGroupTitle = title;
+      _activeGroup = group;
+    });
+  }
+
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _controller,
@@ -78,22 +114,37 @@ class _BetaLearningScreenState extends State<BetaLearningScreen>
           onRetry: _controller.retry,
         );
       }
+
+      // Immersive full-screen focus mode while studying a 4-stage group.
+      if (_activeGroup != null) {
+        return FourStageStudyPage(
+          controller: _controller,
+          session: _activeGroup!,
+          title: _activeGroupTitle,
+          onExit: () => setState(() => _activeGroup = null),
+          onStartNextGroup: () => _launchGroup(
+            focus: _lastFocus,
+            restrictToWordIds: _lastRestrictIds,
+            title: _activeGroupTitle,
+          ),
+        );
+      }
+
       final pages = [
-        DashboardPage(controller: _controller, onOpenStudy: () => _select(1)),
-        StudyPage(
+        DashboardPage(
           controller: _controller,
-          focus: SessionFocus.newWords,
-          title: '今日学习',
-          onOpenReview: () => _select(2),
-        ),
-        StudyPage(
-          controller: _controller,
-          focus: SessionFocus.reviews,
-          title: '今日复习',
+          onOpenStudy: () => _launchGroup(
+            focus: SessionFocus.mixed,
+            title: '今日混合学习',
+          ),
+          onLaunchFocus: (focus, restrictIds, title) => _launchGroup(
+            focus: focus,
+            restrictToWordIds: restrictIds,
+            title: title,
+          ),
         ),
         LibraryPage(controller: _controller),
-        StatsPage(controller: _controller),
-        LearningSettingsPage(controller: _controller),
+        _StatsAndSettingsHub(controller: _controller),
       ];
       final width = MediaQuery.sizeOf(context).width;
       final showTopNavigation = width >= 720;
@@ -131,6 +182,53 @@ class _BetaLearningScreenState extends State<BetaLearningScreen>
         ],
       );
     },
+  );
+}
+
+class _StatsAndSettingsHub extends StatefulWidget {
+  const _StatsAndSettingsHub({required this.controller});
+
+  final BetaController controller;
+
+  @override
+  State<_StatsAndSettingsHub> createState() => _StatsAndSettingsHubState();
+}
+
+class _StatsAndSettingsHubState extends State<_StatsAndSettingsHub> {
+  int _section = 0;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 6, 24, 4),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(
+                value: 0,
+                icon: Icon(Icons.insights_rounded, size: 17),
+                label: Text('学习统计'),
+              ),
+              ButtonSegment(
+                value: 1,
+                icon: Icon(Icons.tune_rounded, size: 17),
+                label: Text('学习设置'),
+              ),
+            ],
+            selected: {_section},
+            onSelectionChanged: (values) =>
+                setState(() => _section = values.first),
+          ),
+        ),
+      ),
+      Expanded(
+        child: _section == 0
+            ? StatsPage(controller: widget.controller)
+            : LearningSettingsPage(controller: widget.controller),
+      ),
+    ],
   );
 }
 
@@ -180,7 +278,7 @@ class _Header extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '面向大学英语四级的个人词汇学习系统',
+                      '四阶段通关 · FSRS 自适应记忆曲线',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
@@ -190,7 +288,7 @@ class _Header extends StatelessWidget {
               ),
               if (MediaQuery.sizeOf(context).width >= 720)
                 TextButton.icon(
-                  onPressed: () => onSelected(3),
+                  onPressed: () => onSelected(1),
                   icon: const Icon(Icons.add_rounded),
                   label: const Text('添加单词'),
                 ),
@@ -213,82 +311,84 @@ class _DesktopTabs extends StatelessWidget {
   final ValueChanged<int> onSelected;
 
   static const _items = [
-    ('首页', Icons.space_dashboard_outlined, Icons.space_dashboard_rounded),
-    ('今日学习', Icons.school_outlined, Icons.school_rounded),
-    ('今日复习', Icons.replay_outlined, Icons.replay_rounded),
-    ('单词库', Icons.menu_book_outlined, Icons.menu_book_rounded),
-    ('统计', Icons.insights_outlined, Icons.insights_rounded),
-    ('学习设置', Icons.tune_outlined, Icons.tune_rounded),
+    ('学习', Icons.school_outlined, Icons.school_rounded),
+    ('词库', Icons.menu_book_outlined, Icons.menu_book_rounded),
+    ('统计与设置', Icons.insights_outlined, Icons.insights_rounded),
   ];
 
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: Theme.of(
-            context,
-          ).colorScheme.outlineVariant.withValues(alpha: .5),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: Row(
-          children: [
-            for (var index = 0; index < _items.length; index++)
-              Expanded(
-                child: Semantics(
-                  selected: selectedIndex == index,
-                  button: true,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () => onSelected(index),
-                    child: AnimatedContainer(
-                      duration: reduceMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 170),
-                      curve: const Cubic(.2, .82, .2, 1),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: selectedIndex == index
-                            ? Theme.of(
-                                context,
-                              ).colorScheme.surfaceContainerHighest
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            selectedIndex == index
-                                ? _items[index].$3
-                                : _items[index].$2,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 7),
-                          Flexible(
-                            child: Text(
-                              _items[index].$1,
-                              maxLines: 1,
-                              overflow: TextOverflow.fade,
-                              softWrap: false,
+    final scheme = Theme.of(context).colorScheme;
+    return LexoraGlassSurface(
+      borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.all(4),
+      child: Row(
+        children: [
+          for (var index = 0; index < _items.length; index++)
+            Expanded(
+              child: Semantics(
+                selected: selectedIndex == index,
+                button: true,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => onSelected(index),
+                  child: AnimatedContainer(
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 170),
+                    curve: const Cubic(.2, .82, .2, 1),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selectedIndex == index
+                          ? scheme.primary.withValues(alpha: .14)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(12),
+                      border: selectedIndex == index
+                          ? Border.all(
+                              color: scheme.primary.withValues(alpha: .22),
+                            )
+                          : null,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          selectedIndex == index
+                              ? _items[index].$3
+                              : _items[index].$2,
+                          size: 17,
+                          color: selectedIndex == index
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 7),
+                        Flexible(
+                          child: Text(
+                            _items[index].$1,
+                            maxLines: 1,
+                            overflow: TextOverflow.fade,
+                            softWrap: false,
+                            style: TextStyle(
+                              fontWeight: selectedIndex == index
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: selectedIndex == index
+                                  ? scheme.primary
+                                  : scheme.onSurfaceVariant,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }

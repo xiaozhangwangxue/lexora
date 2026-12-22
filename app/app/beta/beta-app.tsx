@@ -9,14 +9,16 @@ import type { AppTab } from "../types";
 import betaReleaseManifest from "../../../public/beta-version.json";
 import { BetaProvider, useBetaStore } from "./store";
 import { Dashboard } from "./components/dashboard";
-import { StudyView } from "./components/study-view";
+import { FourStageStudyView } from "./components/four-stage-study-view";
+import { buildFourStageGroup, type FourStageGroupState } from "./domain/four-stage";
+import type { SessionFocus } from "./domain/types";
 import { LibraryView } from "./components/library-view";
 import { StatsView } from "./components/stats-view";
 import { SettingsView } from "./components/settings-view";
 import styles from "./beta.module.css";
 
 type MainTab = AppTab | "learning";
-type LearningTab = "dashboard" | "learn" | "review" | "library" | "stats" | "settings";
+type LearningTab = "dashboard" | "library" | "stats";
 type InstallPrompt = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
 const mainNav = [
@@ -29,12 +31,9 @@ const mainNav = [
 ] as const;
 
 const learningNav = [
-  ["dashboard", "学习首页", FiHome],
-  ["learn", "今日学习", FiZap],
-  ["review", "今日复习", FiRefreshCw],
-  ["library", "单词库", FiBookOpen],
-  ["stats", "统计", FiBarChart2],
-  ["settings", "学习设置", FiSettings],
+  ["dashboard", "学习", FiHome],
+  ["library", "词库", FiBookOpen],
+  ["stats", "统计与设置", FiBarChart2],
 ] as const;
 
 function isMobile() {
@@ -108,7 +107,23 @@ function UnifiedLexora() {
 }
 
 function LearningWorkspace({ tab, setTab }: { tab: LearningTab; setTab(tab: LearningTab): void }) {
+  const { state, libraryWords } = useBetaStore();
+  const [activeGroup, setActiveGroup] = useState<{ group: FourStageGroupState; title: string; focus: SessionFocus; wordIds?: string[] } | null>(null);
+  const [statsSubTab, setStatsSubTab] = useState<"stats" | "settings">("stats");
   const tabsRef = useRef<HTMLElement | null>(null);
+
+  function launchGroup(focus: SessionFocus = "mixed", wordIds?: string[], title = "今日混合学习") {
+    const group = buildFourStageGroup({
+      words: libraryWords,
+      reviewStates: state.reviewStates,
+      settings: state.settings,
+      focus,
+      restrictToWordIds: wordIds,
+      groupSize: 10,
+    });
+    if (!group.queue.length) return;
+    setActiveGroup({ group, title, focus, wordIds });
+  }
 
   function selectLearningTab(nextTab: LearningTab, index: number) {
     setTab(nextTab);
@@ -128,13 +143,32 @@ function LearningWorkspace({ tab, setTab }: { tab: LearningTab; setTab(tab: Lear
     });
   }
 
+  if (activeGroup) {
+    return (
+      <section className={styles.learningWorkspace}>
+        <FourStageStudyView
+          key={activeGroup.group.startedAt}
+          initialGroup={activeGroup.group}
+          title={activeGroup.title}
+          onExit={() => setActiveGroup(null)}
+          onNextGroup={() => launchGroup(activeGroup.focus, activeGroup.wordIds, activeGroup.title)}
+        />
+      </section>
+    );
+  }
+
   const views: Record<LearningTab, React.ReactNode> = {
-    dashboard: <Dashboard openStudy={() => setTab("learn")} openLibrary={() => setTab("library")} />,
-    learn: <StudyView focus="new" title="今日学习" goHome={() => setTab("dashboard")} openReview={() => setTab("review")} />,
-    review: <StudyView focus="review" title="今日复习" goHome={() => setTab("dashboard")} />,
-    library: <LibraryView startStudy={() => setTab("learn")} />,
-    stats: <StatsView />,
-    settings: <SettingsView />,
+    dashboard: <Dashboard openStudy={(focus, wordIds, title) => launchGroup(focus ?? "mixed", wordIds, title ?? "今日混合学习")} openLibrary={() => setTab("library")} />,
+    library: <LibraryView startStudy={() => launchGroup("mixed")} />,
+    stats: (
+      <div>
+        <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem" }}>
+          <button className={statsSubTab === "stats" ? styles.primaryButton : styles.secondaryButton} onClick={() => setStatsSubTab("stats")}>学习统计</button>
+          <button className={statsSubTab === "settings" ? styles.primaryButton : styles.secondaryButton} onClick={() => setStatsSubTab("settings")}>学习设置</button>
+        </div>
+        {statsSubTab === "stats" ? <StatsView /> : <SettingsView />}
+      </div>
+    ),
   };
   return <section className={styles.learningWorkspace}>
     <header className={styles.learningHeader}>

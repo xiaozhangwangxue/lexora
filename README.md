@@ -44,9 +44,19 @@ Lexora 现已在原有查词、词汇书生成与文档阅读能力之外，加�
 
 移动浏览器会先引导用户把 Beta 添加到主屏幕，以获得独立、稳定的学习体验。Beta 不会覆盖稳定版数据，也不会把旧单词自动标记为已掌握。
 
-## Lexora 4.0.4 更新说明
+## Lexora 4.1.0 更新说明
 
 <!-- release-notes:zh:start -->
+
+### 4.1.0 正式版：液态玻璃界面、四阶段学习与真人发音
+
+- 全平台统一 Lexora 深海蓝品牌色与编辑风层次，iOS/macOS 原生 SwiftUI 导航与卡片全面升级 Liquid Glass 液态玻璃质感。
+- 修复深色模式下 macOS/iOS 边栏与 Wordmark 蓝色文字对比度不足的问题。
+- 重做学习系统：精简为「学习 / 词库 / 统计与设置」三栏架构与全屏沉浸式专注学习页。
+- 新词采用每组 10 词四阶段交叉通关（看词选义 → 听音辨义 → 语境填空 → 拼写输出），支持一键标熟跳过与缺例句优雅降级。
+- 到期复习采用 FSRS 启发式自适应间隔与单题精准复测，完整兼容既有学习进度。
+- macOS、iOS、Android 与 Web 同步接入美式/英式真人发音音源与本地磁盘缓存，离线自动回退系统 TTS。
+- 优化客户端与 Web 端渲染性能，消除空载背景高频重绘与快速切卡时的音频竞争。
 
 ### 4.0.4 弹窗动效与 Windows 界面
 
@@ -181,10 +191,10 @@ Lexora 现已在原有查词、词汇书生成与文档阅读能力之外，加�
 | 平台 | 安装包 | 系统要求 | 下载 |
 | --- | --- | --- | --- |
 | iOS / iPadOS Beta | 未签名 IPA（需自行签名） | iOS / iPadOS 15+ | [官网 Beta 下载](https://lexora.12323456.xyz/#download) |
-| Android | APK | Android 8.0+ | [官网下载](https://lexora.12323456.xyz/downloads/lexora-android-v4.0.4.apk) |
-| macOS | 拖动安装 DMG | macOS 12+ | [官网下载](https://lexora.12323456.xyz/downloads/lexora-macos-v4.0.4.dmg) |
-| Windows | 安装程序 EXE（默认安装后启动） | Windows 10 / 11 | [官网下载](https://lexora.12323456.xyz/downloads/lexora-windows-v4.0.4-setup.exe) |
-| Linux | tar.gz | 64 位 Linux | [官网下载](https://lexora.12323456.xyz/downloads/lexora-linux-v4.0.4.tar.gz) |
+| Android | APK | Android 8.0+ | [官网下载](https://lexora.12323456.xyz/downloads/lexora-android-v4.1.0.apk) |
+| macOS | 拖动安装 DMG | macOS 12+ | [官网下载](https://lexora.12323456.xyz/downloads/lexora-macos-v4.1.0.dmg) |
+| Windows | 安装程序 EXE（默认安装后启动） | Windows 10 / 11 | [官网下载](https://lexora.12323456.xyz/downloads/lexora-windows-v4.1.0-setup.exe) |
+| Linux | tar.gz | 64 位 Linux | [官网下载](https://lexora.12323456.xyz/downloads/lexora-linux-v4.1.0.tar.gz) |
 
 <details>
 <summary><strong>首次安装被系统拦截怎么办？</strong></summary>
@@ -200,7 +210,7 @@ Lexora 现已在原有查词、词汇书生成与文档阅读能力之外，加�
 > [!IMPORTANT]
 > Android v0.2.0 使用了临时构建签名，旧私钥无法恢复，因此升级到采用稳定签名的 v0.3.0 时需要先卸载旧版再安装一次。自 v0.3.0 起，后续版本继续使用同一发布签名，可直接覆盖更新。请先按需导出旧版中的 PDF。
 
-所有发行文件名都包含版本号，例如 `lexora-android-v4.0.4.apk`。官网的“历史版本”中继续提供 3.2.5 和 3.1.0，不会从 R2 删除。应用内更新优先使用 Cloudflare R2，并在打开安装包前校验下载完整性与 SHA-256。
+所有发行文件名都包含版本号，例如 `lexora-android-v4.1.0.apk`。官网的“历史版本”中继续提供 3.2.5 和 3.1.0，不会从 R2 删除。应用内更新优先使用 Cloudflare R2，并在打开安装包前校验下载完整性与 SHA-256。
 
 ## 三步生成词汇书
 

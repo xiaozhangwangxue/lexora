@@ -120,6 +120,7 @@ void main() {
             platformKey: 'android',
             cacheDirectory: () async => cache,
             isMacOS: false,
+            currentVersion: '4.1.0-beta.5',
           );
           final update = await service.check();
           expect(update?.version, '4.1.0');
@@ -157,6 +158,7 @@ void main() {
           platformKey: 'android',
           cacheDirectory: () async => cache,
           isMacOS: false,
+          currentVersion: '4.1.0-beta.5',
         );
         expect((await service.check())?.version, '4.1.0-beta.6');
       },

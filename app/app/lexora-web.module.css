@@ -1,45 +1,48 @@
 .appShell,
 .installPage {
-  --ink: #11131b;
-  --blue: #5369b0;
-  --blue-deep: #253b91;
-  --mint: #61d9bd;
-  --paper: #f6f7fb;
-  --card: #fff;
-  --line: #dfe2ec;
-  --muted: #6d7382;
+  --ink: #0f172a;
+  --blue: #2444c8;
+  --blue-deep: #172c82;
+  --mint: #16b89a;
+  --paper: #f5f7fc;
+  --card: rgba(255, 255, 255, 0.78);
+  --line: rgba(36, 68, 200, 0.12);
+  --muted: #5b657a;
   min-height: 100dvh;
   color: var(--ink);
   background:
-    radial-gradient(circle at 50% -15rem, #e7ebff 0, transparent 42rem),
+    radial-gradient(circle at 14% -10%, rgba(36, 68, 200, 0.14) 0, transparent 38rem),
+    radial-gradient(circle at 88% 4%, rgba(22, 184, 154, 0.11) 0, transparent 34rem),
     var(--paper);
-  font-family: var(--font-manrope), "Noto Sans SC", system-ui, sans-serif;
+  font-family: var(--font-manrope), -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans SC", system-ui, sans-serif;
 }
 .appShell {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: 228px minmax(0, 1fr);
 }
 .embeddedApp {
-  --ink: #11131b;
-  --blue: #5369b0;
-  --blue-deep: #253b91;
-  --mint: #61d9bd;
-  --paper: #f6f7fb;
-  --card: #fff;
-  --line: #dfe2ec;
-  --muted: #6d7382;
+  --ink: #0f172a;
+  --blue: #2444c8;
+  --blue-deep: #172c82;
+  --mint: #16b89a;
+  --paper: #f5f7fc;
+  --card: rgba(255, 255, 255, 0.78);
+  --line: rgba(36, 68, 200, 0.12);
+  --muted: #5b657a;
   min-height: calc(100dvh - 5.25rem);
   color: var(--ink);
   background: transparent;
-  font-family: var(--font-manrope), "Noto Sans SC", system-ui, sans-serif;
+  font-family: var(--font-manrope), -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans SC", system-ui, sans-serif;
 }
 .sidebar {
   height: 100dvh;
   position: sticky;
   top: 0;
-  border-right: 1px solid #dde1eb;
-  background: #f1f2f7d9;
-  backdrop-filter: blur(24px);
+  border-right: 1px solid rgba(255, 255, 255, 0.72);
+  background: rgba(244, 247, 253, 0.68);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  box-shadow: inset -1px 0 0 rgba(36, 68, 200, 0.08);
   padding: 24px 14px 18px;
   display: flex;
   flex-direction: column;
@@ -86,11 +89,15 @@
   font-size: 19px;
 }
 .sidebar nav button:hover {
-  background: #e6e9f3;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--ink);
 }
 .activeNav {
-  background: #dfe4f6 !important;
-  color: #253b91 !important;
+  background: rgba(36, 68, 200, 0.12) !important;
+  color: var(--blue) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 4px 14px rgba(23, 44, 130, 0.08);
 }
 .sideStatus {
   margin-top: auto;
@@ -188,27 +195,58 @@
   border-color: #bdc6e4;
 }
 .primaryButton {
-  background: var(--blue-deep) !important;
+  background: linear-gradient(135deg, #2b4ee0, #1b36a8) !important;
   color: #fff !important;
   border-color: transparent !important;
+  box-shadow: 0 8px 22px rgba(36, 68, 200, 0.22);
+}
+.primaryButton:hover:not(:disabled) {
+  box-shadow: 0 10px 26px rgba(36, 68, 200, 0.30);
+  transform: translateY(-1px);
 }
 .primaryButton:disabled {
   opacity: 0.45;
+  box-shadow: none;
 }
 .textButton {
   border: 0;
   background: transparent;
-  color: var(--blue-deep);
+  color: var(--blue);
 }
 button:active,
 .ghostButton:active {
   transform: scale(0.98);
 }
 .card {
+  position: relative;
+  overflow: hidden;
   background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 24px;
-  box-shadow: 0 18px 60px #17254f0a;
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 14px 44px rgba(15, 23, 42, 0.055),
+    0 1px 2px rgba(36, 68, 200, 0.06);
+  --spot-x: 50%;
+  --spot-y: 50%;
+  --spot-opacity: 0;
+}
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--spot-opacity, 0);
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  background: radial-gradient(
+    380px circle at var(--spot-x) var(--spot-y),
+    rgba(36, 68, 200, 0.11),
+    rgba(22, 184, 154, 0.05) 40%,
+    transparent 72%
+  );
 }
 .empty {
   min-height: 360px;

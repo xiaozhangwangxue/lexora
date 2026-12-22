@@ -81,6 +81,7 @@ jobs:
       - name: Allow Android network and installer access
         if: matrix.platform == 'android'
         run: |
+          cp packaging/android/MainActivity.kt android/app/src/main/kotlin/com/xiaozhangwangxue/lexora/MainActivity.kt
           sed -i '/<manifest/a\\    <uses-permission android:name="android.permission.INTERNET" />' android/app/src/main/AndroidManifest.xml
           sed -i '/<manifest/a\\    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />' android/app/src/main/AndroidManifest.xml
           sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' android/app/build.gradle.kts

@@ -8,6 +8,7 @@ import '../models/word_entry.dart';
 import '../services/developer_log_service.dart';
 import '../services/search_history_service.dart';
 import '../services/word_service.dart';
+import '../widgets/lexora_glass.dart';
 import '../widgets/lexora_wordmark.dart';
 
 class SearchScreenController {
@@ -611,23 +612,60 @@ class _SearchField extends StatelessWidget {
   final ValueChanged<String> onSubmitted;
 
   @override
-  Widget build(BuildContext context) => TextField(
-    controller: controller,
-    focusNode: focusNode,
-    textInputAction: TextInputAction.search,
-    onChanged: onChanged,
-    onSubmitted: onSubmitted,
-    decoration: InputDecoration(
-      hintText: hint,
-      prefixIcon: const Icon(Icons.search_rounded),
-      suffixIcon: IconButton(
-        tooltip: hint,
-        onPressed: () => onSubmitted(controller.text),
-        icon: const Icon(Icons.keyboard_return_rounded),
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final hasText = controller.text.isNotEmpty;
+    return LexoraGlassSurface(
+      elevated: true,
+      borderBeam: true,
+      borderRadius: BorderRadius.circular(28),
+      child: TextField(
+        controller: controller,
+        focusNode: focusNode,
+        textInputAction: TextInputAction.search,
+        onChanged: onChanged,
+        onSubmitted: onSubmitted,
+        decoration: InputDecoration(
+          hintText: hint,
+          filled: false,
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            color: scheme.primary.withValues(alpha: .85),
+          ),
+          suffixIcon: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (hasText)
+                IconButton(
+                  tooltip: 'Clear',
+                  onPressed: () {
+                    controller.clear();
+                    onChanged('');
+                    focusNode.requestFocus();
+                  },
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              IconButton(
+                tooltip: hint,
+                onPressed: () => onSubmitted(controller.text),
+                icon: Icon(
+                  Icons.keyboard_return_rounded,
+                  color: scheme.primary,
+                ),
+              ),
+            ],
+          ),
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+        ),
       ),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(28)),
-    ),
-  );
+    );
+  }
 }
 
 class _SuggestionPanel extends StatelessWidget {
@@ -645,11 +683,11 @@ class _SuggestionPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return LexoraGlassSurface(
       key: const Key('search-suggestion-panel'),
+      elevated: true,
       margin: const EdgeInsets.only(top: 6),
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      borderRadius: BorderRadius.circular(22),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 360),
         child: ListView(
@@ -964,63 +1002,76 @@ class _ResultView extends StatelessWidget {
                               ),
                             ],
                           );
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: title),
-                            const SizedBox(width: 12),
-                            IconButton.filledTonal(
-                              tooltip: added
-                                  ? (isZh
-                                        ? '从词汇书移除'
-                                        : 'Remove from Vocabulary Book')
-                                  : (isZh
-                                        ? '添加到词汇书'
-                                        : 'Add to Vocabulary Book'),
-                              onPressed: coreLoading
-                                  ? null
-                                  : onToggleVocabulary,
-                              icon: AnimatedSwitcher(
-                                duration:
-                                    MediaQuery.disableAnimationsOf(context)
-                                    ? const Duration(milliseconds: 100)
-                                    : const Duration(milliseconds: 180),
-                                switchInCurve: const Cubic(.22, 1, .36, 1),
-                                transitionBuilder: (child, animation) {
-                                  final fade = FadeTransition(
-                                    opacity: animation,
-                                    child: child,
-                                  );
-                                  if (MediaQuery.disableAnimationsOf(context)) {
-                                    return fade;
-                                  }
-                                  return ScaleTransition(
-                                    scale: Tween<double>(begin: .92, end: 1)
-                                        .animate(
-                                          CurvedAnimation(
-                                            parent: animation,
-                                            curve: const Cubic(.23, 1, .32, 1),
+                    return LexoraGlassSurface(
+                      elevated: true,
+                      borderBeam: true,
+                      padding: const EdgeInsets.fromLTRB(20, 18, 18, 16),
+                      borderRadius: BorderRadius.circular(22),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: title),
+                              const SizedBox(width: 12),
+                              IconButton.filledTonal(
+                                tooltip: added
+                                    ? (isZh
+                                          ? '从词汇书移除'
+                                          : 'Remove from Vocabulary Book')
+                                    : (isZh
+                                          ? '添加到词汇书'
+                                          : 'Add to Vocabulary Book'),
+                                onPressed: coreLoading
+                                    ? null
+                                    : onToggleVocabulary,
+                                icon: AnimatedSwitcher(
+                                  duration:
+                                      MediaQuery.disableAnimationsOf(context)
+                                      ? const Duration(milliseconds: 100)
+                                      : const Duration(milliseconds: 180),
+                                  switchInCurve: const Cubic(.22, 1, .36, 1),
+                                  transitionBuilder: (child, animation) {
+                                    final fade = FadeTransition(
+                                      opacity: animation,
+                                      child: child,
+                                    );
+                                    if (MediaQuery.disableAnimationsOf(
+                                      context,
+                                    )) {
+                                      return fade;
+                                    }
+                                    return ScaleTransition(
+                                      scale: Tween<double>(begin: .92, end: 1)
+                                          .animate(
+                                            CurvedAnimation(
+                                              parent: animation,
+                                              curve: const Cubic(
+                                                .23,
+                                                1,
+                                                .32,
+                                                1,
+                                              ),
+                                            ),
                                           ),
-                                        ),
-                                    child: fade,
-                                  );
-                                },
-                                child: Icon(
-                                  added
-                                      ? Icons.check_rounded
-                                      : Icons.add_rounded,
-                                  key: ValueKey(added),
+                                      child: fade,
+                                    );
+                                  },
+                                  child: Icon(
+                                    added
+                                        ? Icons.check_rounded
+                                        : Icons.add_rounded,
+                                    key: ValueKey(added),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        metrics,
-                      ],
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          metrics,
+                        ],
+                      ),
                     );
                   },
                 ),
@@ -1211,18 +1262,34 @@ class _ResultView extends StatelessWidget {
     BuildContext context, {
     required String title,
     required List<Widget> children,
-  }) => Padding(
-    padding: const EdgeInsets.only(bottom: 22),
+  }) => LexoraGlassSurface(
+    margin: const EdgeInsets.only(bottom: 14),
+    padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+    borderRadius: BorderRadius.circular(20),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+        Row(
+          children: [
+            Container(
+              width: 4,
+              height: 16,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary,
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+            const SizedBox(width: 9),
+            Text(
+              title,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.2,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         ...children,
       ],
     ),

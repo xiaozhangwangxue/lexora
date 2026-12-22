@@ -60,6 +60,7 @@ class UpdateService {
     MacInstallerPreparer? prepareMacInstaller,
     ExternalUriLauncher? launchExternal,
     bool? isMacOS,
+    String? currentVersion,
   }) : assert(
          [
                manifestUri != null,
@@ -69,15 +70,17 @@ class UpdateService {
              1,
        ),
        _client = client ?? http.Client(),
+       _currentVersion = currentVersion ?? appVersion,
        _manifestGroups =
            manifestGroups ??
            [
              manifestUris ??
                  (manifestUri == null
-                     ? _defaultManifestGroups.first
+                     ? _defaultManifestGroupsFor(currentVersion ?? appVersion)
+                           .first
                      : [manifestUri]),
              if (manifestUri == null && manifestUris == null)
-               ..._defaultManifestGroups.skip(1),
+               ..._defaultManifestGroupsFor(currentVersion ?? appVersion).skip(1),
            ],
        _platformKeyOverride = platformKey,
        _cacheDirectoryOverride = cacheDirectory,
@@ -115,12 +118,14 @@ class UpdateService {
       'https://raw.githubusercontent.com/xiaozhangwangxue/lexora/main/public/beta-version.json',
     ),
   ];
-  static List<List<Uri>> get _defaultManifestGroups => appVersion.contains('-')
+  static List<List<Uri>> _defaultManifestGroupsFor(String version) =>
+      version.contains('-')
       ? [_betaManifestUris, _stableManifestUris]
       : [_stableManifestUris];
   static const _cacheFolderName = 'lexora_update_installers';
   static const _nativeMacUpdate = MethodChannel('lexora/native-navigation');
   final http.Client _client;
+  final String _currentVersion;
   final List<List<Uri>> _manifestGroups;
   final String? _platformKeyOverride;
   final CacheDirectoryProvider? _cacheDirectoryOverride;
@@ -181,7 +186,7 @@ class UpdateService {
           throw const FormatException('Update manifest has no version.');
         }
         validManifests++;
-        if (!_isNewer(version, appVersion)) continue;
+        if (!_isNewer(version, _currentVersion)) continue;
         final downloads =
             json['downloads'] as Map<String, dynamic>? ?? const {};
         final verifiedDownloads =
@@ -224,14 +229,14 @@ class UpdateService {
     if (bestUpdate == null) {
       DeveloperLogService.instance.log(
         'update.up_to_date',
-        data: {'current': appVersion},
+        data: {'current': _currentVersion},
       );
       return null;
     }
     DeveloperLogService.instance.log(
       'update.available',
       data: {
-        'current': appVersion,
+        'current': _currentVersion,
         'available': bestUpdate.version,
         'filename': bestUpdate.download.filename,
         'sources': bestUpdate.download.urls.map((uri) => uri.host).toList(),
