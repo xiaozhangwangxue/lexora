@@ -13,6 +13,7 @@ import {
   CountUpMetric,
   InteractiveFourStageDemo,
   playStudioAudio,
+  ScrollProgressBar,
   ShinyBadge,
   SpotlightCard,
   VocabularyMarquee,
@@ -340,8 +341,9 @@ export default function Home() {
 
   return (
     <main className="landingShell">
-      {/* Cult UI Floating Glass Navigation */}
+      {/* Cult UI Floating Glass Navigation + GPU Scroll Progress */}
       <header className={`floatingNavWrap${scrolled ? " isScrolled" : ""}`}>
+        <ScrollProgressBar />
         <nav className="nav wrap floatingNavInner" aria-label="Primary navigation">
           <a className="brand" href="#top" aria-label="Lexora home">
             <Image src="/lexora-icon-192.png" alt="" width={36} height={36} priority unoptimized />
@@ -747,7 +749,8 @@ export default function Home() {
           <p>{zh ? "Lexora 会在本地识别你的设备并推荐对应版本；设备信息不会上传。正式版现已完整支持 macOS、Windows、Android、iOS 与 Linux 五大平台。" : "Lexora detects your device locally and recommends the matching build without uploading device data. Stable now ships for macOS, Windows, Android, iOS, and Linux."}</p>
         </div>
         <div className="downloadChoices">
-          <div className="downloadChannel" role="group" aria-label={zh ? "下载版本" : "Download channel"}>
+          <div className="downloadChannel" role="group" aria-label={zh ? "下载版本" : "Download channel"} data-active={downloadChannel}>
+            <span className="channelThumb" aria-hidden="true" />
             <button className={downloadChannel === "stable" ? "active" : undefined} onClick={() => setDownloadChannel("stable")}>
               {zh ? `稳定版 ${currentVersion}` : `Stable ${currentVersion}`}
             </button>

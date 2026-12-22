@@ -2,6 +2,40 @@
 
 import { ReactNode, useEffect, useRef, useState } from "react";
 
+/* === Libraries.dev / Motion Primitives: GPU Scroll Progress Hairline === */
+export function ScrollProgressBar() {
+  const barRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const ratio = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      el.style.transform = `scaleX(${ratio})`;
+    };
+    const onScroll = () => {
+      if (!raf) raf = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, []);
+
+  return (
+    <div className="scrollProgressTrack" aria-hidden="true">
+      <div className="scrollProgressBar" ref={barRef} />
+    </div>
+  );
+}
+
 /* === React Bits: ShinyText Pill Badge === */
 export function ShinyBadge({
   children,
@@ -73,7 +107,7 @@ export function CountUpMetric({
   );
 }
 
-/* === Aceternity UI: SpotlightCard with pointer-following radial light === */
+/* === Aceternity UI: SpotlightCard with pointer-following radial light & subtle 3D tilt === */
 export function SpotlightCard({
   children,
   className = "",
@@ -90,14 +124,28 @@ export function SpotlightCard({
     const el = cardRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    el.style.setProperty("--mx", `${event.clientX - rect.left}px`);
-    el.style.setProperty("--my", `${event.clientY - rect.top}px`);
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    el.style.setProperty("--mx", `${x}px`);
+    el.style.setProperty("--my", `${y}px`);
+    const rx = ((y / rect.height) - 0.5) * -2.2;
+    const ry = ((x / rect.width) - 0.5) * 2.2;
+    el.style.setProperty("--rx", `${rx.toFixed(2)}deg`);
+    el.style.setProperty("--ry", `${ry.toFixed(2)}deg`);
+  }
+
+  function handlePointerLeave() {
+    const el = cardRef.current;
+    if (!el) return;
+    el.style.setProperty("--rx", "0deg");
+    el.style.setProperty("--ry", "0deg");
   }
 
   return (
     <article
       ref={cardRef}
       onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
       className={`spotlightCard${beam ? " hasBeam" : ""} ${className}`.trim()}
       {...rest}
     >
