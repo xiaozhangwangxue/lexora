@@ -1,7 +1,7 @@
 name: lexora
 description: Lexora — turn a word list into a compact bilingual vocabulary book.
 publish_to: none
-version: 4.1.0+34
+version: 4.1.1+35
 
 environment:
   sdk: ">=3.10.0 <4.0.0"
