@@ -308,6 +308,7 @@ footer{border-top:1px solid var(--line);min-height:120px;display:flex;align-item
 .floatingNavWrap .floatingNavInner {
   height: 68px;
   padding: 0 18px;
+  gap: 16px;
   border-radius: 999px;
   border: 1px solid transparent;
   background: transparent;
@@ -318,16 +319,47 @@ footer{border-top:1px solid var(--line);min-height:120px;display:flex;align-item
     backdrop-filter 260ms var(--ease-out),
     height 260ms var(--ease-out);
 }
+.floatingNavWrap .brand {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.floatingNavWrap .navLinks {
+  gap: 16px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  min-width: 0;
+}
+.floatingNavWrap .navLinks a,
+.floatingNavWrap .navLinks button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 .floatingNavWrap.isScrolled {
-  padding-top: 12px;
+  padding-top: 10px;
 }
 .floatingNavWrap.isScrolled .floatingNavInner {
   height: 60px;
-  background: rgba(255, 255, 255, 0.78);
-  border-color: rgba(203, 212, 232, 0.85);
-  backdrop-filter: saturate(180%) blur(18px);
-  -webkit-backdrop-filter: saturate(180%) blur(18px);
-  box-shadow: 0 14px 36px rgba(15, 28, 72, 0.08);
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(203, 212, 232, 0.95);
+  backdrop-filter: saturate(190%) blur(24px);
+  -webkit-backdrop-filter: saturate(190%) blur(24px);
+  box-shadow: 0 12px 32px rgba(15, 28, 72, 0.1);
+}
+#demo,
+#how,
+#features,
+#beta,
+#download,
+#release-notes {
+  scroll-margin-top: 96px;
+}
+.releaseNotesIntro {
+  top: 96px;
+}
+.homeQrGrid img {
+  object-fit: contain;
+  padding: 4px;
+  background: #fff;
 }
 
 /* Hero Dot-Grid Spotlight Mesh */
@@ -685,25 +717,44 @@ footer{border-top:1px solid var(--line);min-height:120px;display:flex;align-item
 .soundVisual.isAnimating i:nth-child(3n) {
   animation-delay: 240ms;
 }
+.featureCompact {
+  min-height: 310px;
+  padding-top: 62px;
+  justify-content: flex-start;
+}
 .bentoMiniVisual {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 26px;
+  margin-bottom: 22px;
 }
-.stageChainMini span {
-  padding: 8px 12px;
+.stageChainGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.stageChainGrid span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
   border-radius: 12px;
   background: #f0f4ff;
   border: 1px solid #d4defa;
   color: #1f3bb3;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
 }
-.stageChainMini b {
-  color: #16b89a;
-  font-size: 14px;
+.stageChainGrid span em {
+  font-style: normal;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #2444c8;
+  color: #fff;
 }
 .formatChipsMini span {
   padding: 9px 14px;
@@ -1023,11 +1074,17 @@ footer{border-top:1px solid var(--line);min-height:120px;display:flex;align-item
   color: #5b6478;
 }
 
+@media (max-width: 1140px) {
+  .floatingNavWrap .navLinks { gap: 12px; font-size: 13px; }
+  .floatingNavWrap .navSecondary { display: none; }
+}
+@media (max-width: 1080px) {
+  .betaRelease { grid-template-columns: 1fr; }
+}
 @media (max-width: 960px) {
   .metricsStrip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .platformShowcaseRow { grid-template-columns: 1fr; gap: 22px; }
   .platformBadgeCluster { justify-content: flex-start; }
-  .betaRelease { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
   .floatingNavWrap .floatingNavInner { padding: 0 12px; }

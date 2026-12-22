@@ -350,12 +350,12 @@ export default function Home() {
           <div className="navLinks">
             <Link className="webAppNavButton" href="/app">{zh ? "网页版" : "Web app"}</Link>
             <Link className="betaNavButton" href="/app/beta">{zh ? "学习 Beta" : "Learning Beta"}</Link>
-            <a href="#features">{zh ? "核心功能" : "Features"}</a>
-            <a href="#beta">{zh ? "四阶段学习" : "4-Stage Learning"}</a>
-            <Link href="/guides">{zh ? "使用指南" : "Guides"}</Link>
-            <Link href={zh ? "/vocabulary-book-generator" : "/en/vocabulary-book-generator"}>{zh ? "词汇书生成器" : "Generator"}</Link>
-            <a href="#download">{zh ? "下载" : "Download"}</a>
-            <Link href="/donate">{zh ? "捐款" : "Donate"}</Link>
+            <a className="navSecondary" href="#features">{zh ? "核心功能" : "Features"}</a>
+            <a className="navSecondary" href="#beta">{zh ? "四阶段学习" : "Learning"}</a>
+            <Link className="navMid" href="/guides">{zh ? "使用指南" : "Guides"}</Link>
+            <Link className="navSecondary" href={zh ? "/vocabulary-book-generator" : "/en/vocabulary-book-generator"}>{zh ? "词汇书生成器" : "Generator"}</Link>
+            <a className="navMid" href="#download">{zh ? "下载" : "Download"}</a>
+            <Link className="navSecondary" href="/donate">{zh ? "捐款" : "Donate"}</Link>
             <a className="githubProfileButton" href="https://github.com/xiaozhangwangxue/lexora" target="_blank" rel="noreferrer">
               <span className="githubProfileIcon"><Image src="/github-mark.png" alt="" width={25} height={25} unoptimized /><Image src="/github-avatar.png" alt="" width={15} height={15} unoptimized /></span>
               GitHub
@@ -419,13 +419,13 @@ export default function Home() {
             target={5}
             suffix={zh ? " 格式" : " formats"}
             label={zh ? "个人词汇书导出" : "Book export outputs"}
-            sublabel="PDF · EPUB · DOCX · PNG"
+            sublabel={zh ? "PDF · EPUB · DOCX · 分页/长图" : "PDF · EPUB · DOCX · Images · Long PNG"}
           />
           <CountUpMetric
             target={6}
             suffix={zh ? " 平台" : " platforms"}
             label={zh ? "原生 + 离线 PWA" : "Native + Offline PWA"}
-            sublabel="macOS · Win · iOS · Android · Linux"
+            sublabel="macOS · Win · iOS · Android · Linux · Web"
           />
         </div>
 
@@ -667,25 +667,22 @@ export default function Home() {
           <p>{zh ? "PDF 适合紧凑打印，EPUB 支持流式电子书，DOCX 方便二次编辑；分页图片可批量存相册，长图适合在手机上连续刷词。所有格式都在生成记录中随时查阅和分享。" : "Print compact PDF, read reflowable EPUB, edit DOCX, save page images to Photos, or scroll one long image—all accessible from Generated."}</p>
         </SpotlightCard>
 
-        <SpotlightCard className="feature" data-reveal>
+        <SpotlightCard className="feature featureCompact" data-reveal>
           <span className="featureNumber">04</span>
-          <div className="bentoMiniVisual stageChainMini" aria-hidden="true">
-            <span>01 {zh ? "看词选义" : "Sense"}</span>
-            <b>→</b>
-            <span>02 {zh ? "听音辨义" : "Audio"}</span>
-            <b>→</b>
-            <span>03 {zh ? "语境填空" : "Cloze"}</span>
-            <b>→</b>
-            <span>04 {zh ? "拼写输出" : "Spell"}</span>
+          <div className="bentoMiniVisual stageChainGrid" aria-hidden="true">
+            <span><em>01</em> {zh ? "看词选义" : "Recognition"}</span>
+            <span><em>02</em> {zh ? "听音辨义" : "Listening"}</span>
+            <span><em>03</em> {zh ? "语境填空" : "Context Cloze"}</span>
+            <span><em>04</em> {zh ? "拼写输出" : "Active Recall"}</span>
           </div>
           <h3>{zh ? "四阶段交叉通关，贴合真实记忆规律。" : "Four-stage interleaved mastery."}</h3>
           <p>{zh ? "每组 10 词四阶段递进通关，配字母级拼写 Diff 与渐进提示；到期词由 FSRS 启发式曲线精准调度复习，认识的词一键标熟（K）直接跳过。" : "10-word batches progress through recognition, listening, context cloze, and spelling with letter-level diff, FSRS-inspired review scheduling, and instant Mark Known (K)."}</p>
         </SpotlightCard>
 
-        <SpotlightCard className="feature" data-reveal>
+        <SpotlightCard className="feature featureCompact" data-reveal>
           <span className="featureNumber">05</span>
           <div className="bentoMiniVisual formatChipsMini" aria-hidden="true">
-            <span>TXT</span><span>PDF</span><span>DOCX</span><span>{zh ? "拖拽排序" : "Drag"}</span><span>{zh ? "离线词库" : "Offline"}</span>
+            <span>TXT</span><span>PDF</span><span>DOC</span><span>DOCX</span><span>{zh ? "拖拽排序" : "Drag Reorder"}</span><span>{zh ? "离线词库" : "Offline Lexicon"}</span>
           </div>
           <h3>{zh ? "多源批量导入，自定义排版与离线词库。" : "Batch import, custom layouts & offline lexicon."}</h3>
           <p>{zh ? "支持从 TXT、PDF、DOC、DOCX 批量识别词表，长按拖拽或按难度/长度/A–Z 排序；内置可选离线词库下载与分类缓存清理，完全本地存储更隐私。" : "Import lists from TXT, PDF, DOC, or DOCX, drag-reorder or sort by difficulty/length/A–Z, download offline lexicons, and manage local cache cleanly."}</p>
