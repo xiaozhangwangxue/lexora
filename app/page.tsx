@@ -9,10 +9,18 @@ import releaseManifest from "../public/version.json";
 import betaReleaseManifest from "../public/beta-version.json";
 import { LexoraWordmark } from "./lexora-wordmark";
 import { useSiteLanguage } from "./use-site-language";
+import {
+  CountUpMetric,
+  InteractiveFourStageDemo,
+  playStudioAudio,
+  ShinyBadge,
+  SpotlightCard,
+  VocabularyMarquee,
+} from "./components/motion-primitives";
 
 type SortMode = "custom" | "alphabetical" | "length" | "difficulty";
 type PlatformKey = "macos" | "windows" | "linux" | "android" | "ios";
-type DetectedPlatform = PlatformKey | "ios" | "unknown";
+type DetectedPlatform = PlatformKey | "unknown";
 type DragPreview = { word: string; x: number; y: number; width: number; grabOffsetY: number };
 
 const seedWords = ["serendipity", "lucid", "resilient", "wanderlust"];
@@ -27,22 +35,16 @@ type PlatformDownload = { key: PlatformKey; name: string; noteZh: string; noteEn
 const stablePlatforms: PlatformDownload[] = [
   { key: "macos", name: "macOS", noteZh: "macOS 12+ · 拖动安装 DMG", noteEn: "macOS 12+ · Drag-to-install DMG", Icon: FaApple, file: `lexora-macos-${currentVersion}.dmg` },
   { key: "windows", name: "Windows", noteZh: "Windows 10 / 11 · 安装程序", noteEn: "Windows 10 / 11 · Installer", Icon: FaWindows, file: `lexora-windows-${currentVersion}-setup.exe` },
-  { key: "linux", name: "Linux", noteZh: "64 位 Linux · tar.gz", noteEn: "64-bit Linux · tar.gz", Icon: FaLinux, file: `lexora-linux-${currentVersion}.tar.gz` },
   { key: "android", name: "Android", noteZh: "Android 8+ · APK", noteEn: "Android 8+ · APK", Icon: FaAndroid, file: `lexora-android-${currentVersion}.apk` },
+  { key: "ios", name: "iPhone / iPad", noteZh: "iOS 15+ · IPA · 需要自签名", noteEn: "iOS 15+ · IPA · Self-signing required", Icon: FaApple, file: `lexora-ios-${currentVersion}.ipa` },
+  { key: "linux", name: "Linux", noteZh: "64 位 Linux · tar.gz", noteEn: "64-bit Linux · tar.gz", Icon: FaLinux, file: `lexora-linux-${currentVersion}.tar.gz` },
 ];
 const betaPlatforms: PlatformDownload[] = stablePlatforms.map((platform) => ({
   ...platform,
   noteZh: `${platform.noteZh} · Beta`,
   noteEn: `${platform.noteEn} · Beta`,
   file: platform.file.replace(currentVersion, betaVersion),
-})).concat({
-  key: "ios",
-  name: "iPhone / iPad",
-  noteZh: "iOS 15+ · IPA · 需要自签名",
-  noteEn: "iOS 15+ · IPA · Self-signing required",
-  Icon: FaApple,
-  file: `lexora-ios-${betaVersion}.ipa`,
-});
+}));
 
 function detectPlatform(): DetectedPlatform {
   const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
@@ -93,7 +95,9 @@ export default function Home() {
   const [downloadChannel, setDownloadChannel] = useState<"stable" | "beta">("stable");
   const [installClosing, setInstallClosing] = useState(false);
   const [detectedPlatform, setDetectedPlatform] = useState<DetectedPlatform | null>(null);
-  const [demoPage, setDemoPage] = useState<"search" | "book" | "history">("book");
+  const [demoPage, setDemoPage] = useState<"search" | "book" | "learn" | "history">("book");
+  const [scrolled, setScrolled] = useState(false);
+  const [playingAccent, setPlayingAccent] = useState<"us" | "uk" | null>(null);
   const draggedWord = useRef<string | null>(null);
   const listRef = useRef<HTMLOListElement | null>(null);
   const dragPreviewRef = useRef<DragPreview | null>(null);
@@ -104,6 +108,7 @@ export default function Home() {
   const [draggingWord, setDraggingWord] = useState<string | null>(null);
   const [dropTargetWord, setDropTargetWord] = useState<string | null>(null);
   const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
+
   const platforms = downloadChannel === "beta" ? betaPlatforms : stablePlatforms;
   const selectedPlatform = platforms.find((platform) => platform.key === downloadChoice);
   const recommendedPlatform = platforms.find((platform) => platform.key === detectedPlatform);
@@ -117,9 +122,14 @@ export default function Home() {
     const frame = window.requestAnimationFrame(() => {
       const detected = detectPlatform();
       setDetectedPlatform(detected);
-      if (detected === "ios") setDownloadChannel("beta");
     });
-    return () => window.cancelAnimationFrame(frame);
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+    };
   }, []);
 
   useEffect(() => {
@@ -177,7 +187,7 @@ export default function Home() {
           observer.unobserve(entry.target);
         });
       },
-      { rootMargin: "0px 0px -8%", threshold: 0.12 },
+      { rootMargin: "0px 0px -8%", threshold: 0.1 },
     );
     items.forEach((item) => observer.observe(item));
     return () => {
@@ -215,6 +225,12 @@ export default function Home() {
         window.setTimeout(() => setProgress(null), 1200);
       } else setProgress(value);
     }, 180);
+  }
+
+  function triggerSampleAudio(word: string, accent: "us" | "uk") {
+    setPlayingAccent(accent);
+    playStudioAudio(word, accent);
+    window.setTimeout(() => setPlayingAccent(null), 1100);
   }
 
   function captureListPositions() {
@@ -323,61 +339,111 @@ export default function Home() {
   }
 
   return (
-    <main>
-      <nav className="nav wrap" aria-label="Primary navigation">
-        <a className="brand" href="#top" aria-label="Lexora home">
-          <Image src="/lexora-icon-192.png" alt="" width={36} height={36} priority unoptimized />
-          <LexoraWordmark />
-        </a>
-        <div className="navLinks">
-          <Link className="webAppNavButton" href="/app">{zh ? "网页版" : "Web app"}</Link>
-          <Link className="betaNavButton" href="/app/beta">{zh ? "学习 Beta" : "Learning Beta"}</Link>
-          <a href="#how">{zh ? "工作方式" : "How it works"}</a>
-          <Link href="/guides">{zh ? "使用指南" : "Guides"}</Link>
-          <Link href={zh ? "/vocabulary-book-generator" : "/en/vocabulary-book-generator"}>{zh ? "词汇书生成器" : "Generator"}</Link>
-          <a href="#download">{zh ? "下载" : "Download"}</a>
-          <Link href="/donate">{zh ? "捐款" : "Donate"}</Link>
-          <a className="githubProfileButton" href="https://github.com/xiaozhangwangxue/lexora" target="_blank" rel="noreferrer">
-            <span className="githubProfileIcon"><Image src="/github-mark.png" alt="" width={25} height={25} unoptimized /><Image src="/github-avatar.png" alt="" width={15} height={15} unoptimized /></span>
-            GitHub
+    <main className="landingShell">
+      {/* Cult UI Floating Glass Navigation */}
+      <header className={`floatingNavWrap${scrolled ? " isScrolled" : ""}`}>
+        <nav className="nav wrap floatingNavInner" aria-label="Primary navigation">
+          <a className="brand" href="#top" aria-label="Lexora home">
+            <Image src="/lexora-icon-192.png" alt="" width={36} height={36} priority unoptimized />
+            <LexoraWordmark />
           </a>
-          <button className="language" onClick={() => setLanguage(language === "zh" ? "en" : "zh")}>
-            {zh ? "EN" : "中文"}
-          </button>
-        </div>
-      </nav>
+          <div className="navLinks">
+            <Link className="webAppNavButton" href="/app">{zh ? "网页版" : "Web app"}</Link>
+            <Link className="betaNavButton" href="/app/beta">{zh ? "学习 Beta" : "Learning Beta"}</Link>
+            <a href="#features">{zh ? "核心功能" : "Features"}</a>
+            <a href="#beta">{zh ? "四阶段学习" : "4-Stage Learning"}</a>
+            <Link href="/guides">{zh ? "使用指南" : "Guides"}</Link>
+            <Link href={zh ? "/vocabulary-book-generator" : "/en/vocabulary-book-generator"}>{zh ? "词汇书生成器" : "Generator"}</Link>
+            <a href="#download">{zh ? "下载" : "Download"}</a>
+            <Link href="/donate">{zh ? "捐款" : "Donate"}</Link>
+            <a className="githubProfileButton" href="https://github.com/xiaozhangwangxue/lexora" target="_blank" rel="noreferrer">
+              <span className="githubProfileIcon"><Image src="/github-mark.png" alt="" width={25} height={25} unoptimized /><Image src="/github-avatar.png" alt="" width={15} height={15} unoptimized /></span>
+              GitHub
+            </a>
+            <button className="language" onClick={() => setLanguage(language === "zh" ? "en" : "zh")}>
+              {zh ? "EN" : "中文"}
+            </button>
+          </div>
+        </nav>
+      </header>
 
-      <section className="hero wrap" id="top">
+      {/* React Bits Aurora + Aceternity Spotlight Hero */}
+      <section className="hero heroElevated wrap" id="top">
+        <div className="heroGridMesh" aria-hidden="true" />
+        <ShinyBadge accent={currentVersion}>
+          {zh
+            ? "正式版发布 · 液态玻璃 · 四阶段学习 · 真人发音"
+            : "Stable Release · Liquid Glass · 4-Stage Learning · Studio Voice"}
+        </ShinyBadge>
         <LexoraWordmark hero />
         <p className="lexoraPronunciation" aria-label="Lexora pronunciation">/lɛkˈsɔːrə/</p>
         <div className="eyebrow"><span /> {zh ? "能生成个人词汇书的双语词典" : "The bilingual dictionary that becomes your book"}</div>
-        <h1>{zh ? <><span className="heroLine">每一次查词，都在写</span><br /><em className="heroLine">你自己的词汇书。</em></> : <>Every lookup builds<br /><em>your own vocabulary book.</em></>}</h1>
+        <h1 className="heroBlurTitle">
+          {zh
+            ? <><span className="heroLine">每一次查词，都在写</span><br /><em className="heroLine heroGradientAccent">你自己的词汇书。</em></>
+            : <>Every lookup builds<br /><em className="heroGradientAccent">your own vocabulary book.</em></>}
+        </h1>
         <p className="heroCopy">
           {zh
-            ? "实时联想并查看按词性整理的双语释义、相关词、近反义词、例句与搭配；喜欢的词一键加入词汇书，再导出为紧凑的 PDF、EPUB、可编辑 DOCX、分页图片或长图。"
-            : "Get live suggestions and bilingual senses by part of speech, related words, synonyms, antonyms, examples, and collocations. Save what matters, then export PDF, EPUB, editable DOCX, page images, or one long image."}
+            ? "集 75 万+ 边缘双语词典、美/英真人发音、四阶段沉浸式闯关记忆与五种格式词汇书排版于一身。喜欢的词一键收藏，随时导出为紧凑 PDF、EPUB、可编辑 DOCX、分页图片或长图。"
+            : "Unifying a 750k+ edge bilingual dictionary, real US/UK studio pronunciation, 4-stage mastery learning, and five-format typesetting. Save what matters, master it, or export PDF, EPUB, editable DOCX, page images, or one long image."}
         </p>
+
+        {/* Moving Border + Glass CTA Row */}
         <div className="heroActions">
-          <Link className="primaryButton" href="/app">{zh ? "安装网页版" : "Install web app"} <span>↗</span></Link>
-          <Link className="betaHeroButton" href="/app/beta">{zh ? "体验四级学习 Beta" : "Try learning Beta"} <span>β</span></Link>
-          <a className="textButton" href="#download">{zh ? "下载应用" : "Download app"} <span>↓</span></a>
-          <a className="textButton" href="#demo">{zh ? "试试交互演示" : "Try the live demo"} <span>↘</span></a>
+          <Link className="primaryButton movingBorderBtn" href="/app">
+            {zh ? "安装网页版" : "Install web app"} <span>↗</span>
+          </Link>
+          <Link className="betaHeroButton" href="/app/beta">
+            {zh ? "体验四阶段学习 Beta" : "Try 4-stage learning"} <span>β</span>
+          </Link>
+          <a className="textButton" href="#download">{zh ? "下载全平台应用" : "Download app"} <span>↓</span></a>
+          <a className="textButton" href="#demo">{zh ? "试试交互演示" : "Try live demo"} <span>↘</span></a>
         </div>
 
+        {/* React Bits / Motion Primitives Animated Metrics Strip */}
+        <div className="metricsStrip" data-reveal>
+          <CountUpMetric
+            target={759561}
+            suffix="+"
+            label={zh ? "边缘双语词条" : "Bilingual entries"}
+            sublabel={zh ? "毫秒级联想与释义" : "Sub-second edge lookup"}
+          />
+          <CountUpMetric
+            target={4}
+            suffix={zh ? " 阶段" : " stages"}
+            label={zh ? "交叉通关记忆" : "Interleaved mastery"}
+            sublabel={zh ? "识义·听音·语境·拼写" : "Sense · Ear · Cloze · Spell"}
+          />
+          <CountUpMetric
+            target={5}
+            suffix={zh ? " 格式" : " formats"}
+            label={zh ? "个人词汇书导出" : "Book export outputs"}
+            sublabel="PDF · EPUB · DOCX · PNG"
+          />
+          <CountUpMetric
+            target={6}
+            suffix={zh ? " 平台" : " platforms"}
+            label={zh ? "原生 + 离线 PWA" : "Native + Offline PWA"}
+            sublabel="macOS · Win · iOS · Android · Linux"
+          />
+        </div>
+
+        {/* Aceternity Border Beam + Cult UI Interactive App Showcase */}
         <div className={`appWindow demo-${detectedPlatform ?? "macos"} ${detectedPlatform === "android" || detectedPlatform === "ios" ? "demoMobile" : "demoDesktop"}`} id="demo">
           <div className="windowBar">
             <div className="traffic" aria-label={detectedPlatform === "windows" ? "Windows window controls" : "macOS window controls"}>
               {detectedPlatform === "windows" ? <span className="windowsTitle">Lexora</span> : <><i /><i /><i /></>}
             </div>
             <div className="miniBrand"><LexoraWordmark /></div>
-            <div className="windowMenu">{detectedPlatform === "windows" ? "—　□　×" : detectedPlatform === "android" || detectedPlatform === "ios" ? "9:41　●" : "•••"}</div>
+            <div className="windowMenu">{detectedPlatform === "windows" ? "—　□　×" : detectedPlatform === "android" || detectedPlatform === "ios" ? "9:41　●" : "Liquid Glass · " + currentVersion}</div>
           </div>
           <div className="appBody">
             <aside>
-              <button className={demoPage === "search" ? "active" : undefined} onClick={() => setDemoPage("search")}><span>⌕</span> {zh ? "单词" : "Words"}</button>
+              <button className={demoPage === "search" ? "active" : undefined} onClick={() => setDemoPage("search")}><span>⌕</span> {zh ? "单词查词" : "Dictionary"}</button>
               <button className={demoPage === "book" ? "active" : undefined} onClick={() => setDemoPage("book")}><span>◫</span> {zh ? "词汇书" : "Vocabulary Book"}</button>
+              <button className={demoPage === "learn" ? "active" : undefined} onClick={() => setDemoPage("learn")}><span>✦</span> {zh ? "四阶段学习" : "4-Stage Learn"}</button>
               <button className={demoPage === "history" ? "active" : undefined} onClick={() => setDemoPage("history")}><span>▤</span> {zh ? "生成记录" : "Generated"}</button>
-              <button><span>↺</span> {zh ? "历史" : "History"}</button>
               <div className="asideFoot">{currentVersion} · Open source</div>
             </aside>
             {demoPage === "search" && (
@@ -385,8 +451,29 @@ export default function Home() {
                 <LexoraWordmark hero />
                 <div className="demoSearchBox">⌕ <span>serendipity</span><kbd>↵</kbd></div>
                 <article className="demoResult">
-                  <header><div><h2>serendipity</h2><p>US /ˌserənˈdɪpəti/ · UK /ˌserənˈdɪpəti/</p></div><button aria-label={zh ? "添加到词汇书" : "Add to book"}>＋</button></header>
-                  <div><b>B2–C1</b><b>freq 2.4</b></div>
+                  <header>
+                    <div>
+                      <h2>serendipity</h2>
+                      <div className="demoAudioButtons">
+                        <button
+                          type="button"
+                          className={playingAccent === "us" ? "demoVoicePill isPlaying" : "demoVoicePill"}
+                          onClick={() => triggerSampleAudio("serendipity", "us")}
+                        >
+                          🔊 US /ˌserənˈdɪpəti/
+                        </button>
+                        <button
+                          type="button"
+                          className={playingAccent === "uk" ? "demoVoicePill isPlaying" : "demoVoicePill"}
+                          onClick={() => triggerSampleAudio("serendipity", "uk")}
+                        >
+                          🔊 UK /ˌserənˈdɪpəti/
+                        </button>
+                      </div>
+                    </div>
+                    <button aria-label={zh ? "添加到词汇书" : "Add to book"} onClick={() => setDemoPage("book")}>＋</button>
+                  </header>
+                  <div><b>B2–C1</b><b>freq 2.4</b><b>{zh ? "真人发音" : "Studio audio"}</b></div>
                   <h3>noun · {zh ? "名词" : "noun"}</h3>
                   <p>The occurrence of useful discoveries by chance.</p>
                   <p className="demoTranslation">因偶然而发现有价值事物的机缘。</p>
@@ -397,7 +484,7 @@ export default function Home() {
             {demoPage === "book" && <section className="composer demoPagePanel" key="book">
               <div className="composerHead">
                 <h2>{zh ? "创建词汇书" : "Create a vocabulary book"}</h2>
-                <p>{zh ? "输入一个英文单词并按下回车键" : "Type an English word and press Enter"}</p>
+                <p>{zh ? "输入一个英文单词并按下回车键，或批量导入 TXT / PDF / DOCX" : "Type an English word and press Enter, or batch import TXT / PDF / DOCX"}</p>
               </div>
               <form className="wordInput" onSubmit={addWord}>
                 <span>⌕</span>
@@ -494,11 +581,21 @@ export default function Home() {
                 </div>
               )}
             </section>}
+            {demoPage === "learn" && (
+              <section className="demoLearnPage demoPagePanel" key="learn">
+                <InteractiveFourStageDemo zh={zh} />
+              </section>
+            )}
             {demoPage === "history" && (
               <section className="demoHistoryPage demoPagePanel" key="history">
-                <div className="composerHead"><h2>{zh ? "生成记录" : "Generated"}</h2><p>{zh ? "随时打开、分享或导出你的词汇书" : "Open, share, or export your books anytime"}</p></div>
-                {["lexora-20260727-181245.pdf", "my-vocabulary-book.epub", "weekly-review.docx"].map((file, index) => (
-                  <article key={file}><span>{index === 1 ? "EPUB" : index === 2 ? "DOCX" : "PDF"}</span><div><strong>{file}</strong><small>{12 + index * 8} {zh ? "个词条" : "entries"} · 2026-07-27</small></div><button>•••</button></article>
+                <div className="composerHead"><h2>{zh ? "生成记录" : "Generated"}</h2><p>{zh ? "随时打开、分享或导出你的词汇书（支持 5 种成品格式）" : "Open, share, or export your books anytime across 5 formats"}</p></div>
+                {[
+                  ["PDF", "lexora-ielts-core.pdf", zh ? "36 个词条 · 紧凑打印排版" : "36 entries · Print-ready"],
+                  ["EPUB", "my-vocabulary-book.epub", zh ? "24 个词条 · Kindle / Apple Books 流式阅读" : "24 entries · Reflowable e-book"],
+                  ["DOCX", "weekly-review.docx", zh ? "18 个词条 · Word 二次编辑" : "18 entries · Editable Word doc"],
+                  ["PNG", "mobile-long-card.png", zh ? "分页图片或长图 · 一键存相册" : "Page images or one long image"],
+                ].map(([tag, file, meta]) => (
+                  <article key={file}><span>{tag}</span><div><strong>{file}</strong><small>{meta}</small></div><button>•••</button></article>
                 ))}
               </section>
             )}
@@ -506,73 +603,151 @@ export default function Home() {
           <nav className="demoBottomNav" aria-label={zh ? "演示页面" : "Demo pages"}>
             <button className={demoPage === "search" ? "active" : undefined} onClick={() => setDemoPage("search")}>⌕<small>{zh ? "单词" : "Words"}</small></button>
             <button className={demoPage === "book" ? "active" : undefined} onClick={() => setDemoPage("book")}>◫<small>{zh ? "词汇书" : "Book"}</small></button>
-            <button className={demoPage === "history" ? "active" : undefined} onClick={() => setDemoPage("history")}>▤<small>{zh ? "记录" : "Generated"}</small></button>
+            <button className={demoPage === "learn" ? "active" : undefined} onClick={() => setDemoPage("learn")}>✦<small>{zh ? "学习" : "Learn"}</small></button>
+            <button className={demoPage === "history" ? "active" : undefined} onClick={() => setDemoPage("history")}>▤<small>{zh ? "记录" : "Files"}</small></button>
           </nav>
         </div>
       </section>
 
+      {/* Aceternity UI Infinite Vocabulary Marquee */}
+      <VocabularyMarquee zh={zh} />
+
+      {/* Editorial Dark Statement */}
       <section className="statement" id="how" data-reveal>
         <div className="wrap statementGrid">
           <p className="sectionLabel">{zh ? "从列表到词汇书" : "From list to lexicon"}</p>
           <h2>{zh ? "词典不该止步于查完即走。" : "A dictionary should remember what mattered."}</h2>
-          <p>{zh ? "Lexora 把搜索、收藏、整理与排版连成一条完整路径。你可以逐个查词，也可以从 TXT、PDF、DOC 或 DOCX 批量导入，最后得到真正属于自己的词汇书。" : "Lexora connects lookup, saving, organization, and typesetting. Search one word at a time or import TXT, PDF, DOC, or DOCX, then leave with a vocabulary book that is genuinely yours."}</p>
+          <p>{zh ? "Lexora 把查词、真人听音、收藏整理、五格式排版导出与四阶段科学复习连成一条完整闭环。你可以逐个查词，也可以从 TXT、PDF、DOC 或 DOCX 批量导入，最后真正掌握属于自己的词库。" : "Lexora connects lookup, real human pronunciation, curation, five-format typesetting, and four-stage spaced repetition into one continuous loop. Search one word or import TXT, PDF, DOC, or DOCX, then truly master your own lexicon."}</p>
         </div>
       </section>
 
-      <section className="features wrap">
-        <article className="feature featureLarge" data-reveal>
+      {/* Aceternity Bento Grid — Full 6-Feature Spotlight Showcase */}
+      <section className="features featuresBento wrap" id="features">
+        <SpotlightCard className="feature featureLarge" beam data-reveal>
           <span className="featureNumber">01</span>
           <div>
-            <p className="sectionLabel">{zh ? "查词并收藏" : "Look up & save"}</p>
+            <p className="sectionLabel">{zh ? "极速查词并收藏" : "Look up & save"}</p>
             <h3>{zh ? "像搜索引擎一样快，比普通词典多走一步。" : "As fast as search, one step beyond a dictionary."}</h3>
-            <p>{zh ? "历史优先的实时联想、按词性整理的双语释义和可点击相关词，让每次搜索都能顺手加入个人词汇书。" : "History-first live suggestions, bilingual senses by part of speech, and linked related words let every useful lookup flow into your personal book."}</p>
+            <p>{zh ? "75 万+ 边缘分片双语词库配合历史优先的实时联想，按词性呈现清晰双语释义、CEFR 难度、词频、近反义词、地道搭配与可点击关联词，顺手一键加入个人词汇书。" : "A 750k+ edge bilingual dictionary with history-first live suggestions, senses grouped by part of speech, CEFR levels, frequency, collocations, and linked related words—ready to save in one tap."}</p>
           </div>
-          <div className="stackVisual"><span>serendipity</span><span>resilient</span><span>lucid</span></div>
-        </article>
-        <article className="feature" data-reveal>
+          <div className="stackVisual">
+            <span>serendipity <em>C1</em></span>
+            <span>resilient <em>B2</em></span>
+            <span>lucid <em>B2</em></span>
+          </div>
+        </SpotlightCard>
+
+        <SpotlightCard className="feature" data-reveal>
           <span className="featureNumber">02</span>
-          <div className="soundVisual"><i /><i /><i /><i /><i /><i /><i /></div>
-          <h3>{zh ? "一个单词，完整语境。" : "One word. Full context."}</h3>
-          <p>{zh ? "难度、词频、英美音标、近反义词与双语例句一次补全。" : "Difficulty, frequency, phonetics, related words, and bilingual examples in one pass."}</p>
-        </article>
-        <article className="feature darkFeature" data-reveal>
+          <div className={`soundVisual${playingAccent ? " isAnimating" : ""}`} aria-hidden="true">
+            <i /><i /><i /><i /><i /><i /><i />
+          </div>
+          <div className="featureVoiceRow">
+            <button type="button" className="demoVoicePill" onClick={() => triggerSampleAudio("eloquent", "us")}>
+              🔊 {zh ? "试听美音 US" : "Play US"}
+            </button>
+            <button type="button" className="demoVoicePill" onClick={() => triggerSampleAudio("eloquent", "uk")}>
+              🔊 {zh ? "试听英音 UK" : "Play UK"}
+            </button>
+          </div>
+          <h3>{zh ? "美/英真人发音，离线也能秒播。" : "Real US & UK studio audio."}</h3>
+          <p>{zh ? "接入美式/英式真人录音室音源与本地磁盘缓存，一键切换口音；无网环境下自动平滑回退系统 TTS，查词与听力训练不再机械生硬。" : "Real US and UK studio recordings cached locally for instant playback with one-tap accent switching and automatic offline TTS fallback."}</p>
+        </SpotlightCard>
+
+        <SpotlightCard className="feature darkFeature" beam data-reveal>
           <span className="featureNumber">03</span>
-          <div className="pdfMini"><b>LEXORA</b><strong>lucid</strong><small>/ˈluːsɪd/ · B2</small><p>expressed clearly; easy to understand</p><em>清晰的；易懂的</em></div>
+          <div className="pdfMini">
+            <b>LEXORA · V4.1</b>
+            <strong>lucid</strong>
+            <small>/ˈluːsɪd/ · B2 · freq 3.8</small>
+            <p>expressed clearly; easy to understand</p>
+            <em>清晰的；易懂的</em>
+          </div>
           <h3>{zh ? "五种成品，适合每一种阅读方式。" : "Five outputs for every way you read."}</h3>
-          <p>{zh ? "PDF 适合打印，EPUB 可流式阅读，DOCX 方便编辑；分页图片会保存到相册，长图适合在手机上连续阅读。所有格式都能在生成记录中打开和分享。" : "Print PDF, read reflowable EPUB, edit DOCX, save every page to Photos, or scroll one long image. Every result opens and shares from Generated."}</p>
-        </article>
+          <p>{zh ? "PDF 适合紧凑打印，EPUB 支持流式电子书，DOCX 方便二次编辑；分页图片可批量存相册，长图适合在手机上连续刷词。所有格式都在生成记录中随时查阅和分享。" : "Print compact PDF, read reflowable EPUB, edit DOCX, save page images to Photos, or scroll one long image—all accessible from Generated."}</p>
+        </SpotlightCard>
+
+        <SpotlightCard className="feature" data-reveal>
+          <span className="featureNumber">04</span>
+          <div className="bentoMiniVisual stageChainMini" aria-hidden="true">
+            <span>01 {zh ? "看词选义" : "Sense"}</span>
+            <b>→</b>
+            <span>02 {zh ? "听音辨义" : "Audio"}</span>
+            <b>→</b>
+            <span>03 {zh ? "语境填空" : "Cloze"}</span>
+            <b>→</b>
+            <span>04 {zh ? "拼写输出" : "Spell"}</span>
+          </div>
+          <h3>{zh ? "四阶段交叉通关，贴合真实记忆规律。" : "Four-stage interleaved mastery."}</h3>
+          <p>{zh ? "每组 10 词四阶段递进通关，配字母级拼写 Diff 与渐进提示；到期词由 FSRS 启发式曲线精准调度复习，认识的词一键标熟（K）直接跳过。" : "10-word batches progress through recognition, listening, context cloze, and spelling with letter-level diff, FSRS-inspired review scheduling, and instant Mark Known (K)."}</p>
+        </SpotlightCard>
+
+        <SpotlightCard className="feature" data-reveal>
+          <span className="featureNumber">05</span>
+          <div className="bentoMiniVisual formatChipsMini" aria-hidden="true">
+            <span>TXT</span><span>PDF</span><span>DOCX</span><span>{zh ? "拖拽排序" : "Drag"}</span><span>{zh ? "离线词库" : "Offline"}</span>
+          </div>
+          <h3>{zh ? "多源批量导入，自定义排版与离线词库。" : "Batch import, custom layouts & offline lexicon."}</h3>
+          <p>{zh ? "支持从 TXT、PDF、DOC、DOCX 批量识别词表，长按拖拽或按难度/长度/A–Z 排序；内置可选离线词库下载与分类缓存清理，完全本地存储更隐私。" : "Import lists from TXT, PDF, DOC, or DOCX, drag-reorder or sort by difficulty/length/A–Z, download offline lexicons, and manage local cache cleanly."}</p>
+        </SpotlightCard>
+
+        <SpotlightCard className="feature featureWideGlass" beam data-reveal>
+          <span className="featureNumber">06</span>
+          <div className="platformShowcaseRow">
+            <div>
+              <p className="sectionLabel">{zh ? "原生液态玻璃与多端一致" : "Native Liquid Glass across devices"}</p>
+              <h3>{zh ? "六大平台，一套清晰优雅的设计语言。" : "Six platforms, one cohesive craft."}</h3>
+              <p>{zh ? "iOS 26 与 macOS 深度适配原生 SwiftUI 液态玻璃（Liquid Glass），Windows 遵循 Fluent/WinUI 规范，Linux 与 Android 原生流畅，更有无需安装应用商店的可离线 PWA 网页版。" : "Native SwiftUI Liquid Glass on iOS 26 & macOS, Fluent design on Windows, crisp builds for Android & Linux, plus installable offline-ready PWAs."}</p>
+            </div>
+            <div className="platformBadgeCluster" aria-hidden="true">
+              <span><FaApple /> macOS · Liquid Glass</span>
+              <span><FaApple /> iOS / iPadOS 26</span>
+              <span><FaWindows /> Windows Fluent</span>
+              <span><FaAndroid /> Android Material</span>
+              <span><FaLinux /> Linux Desktop</span>
+              <span>✦ Web PWA</span>
+            </div>
+          </div>
+        </SpotlightCard>
       </section>
 
+      {/* Dedicated Interactive 4-Stage Learning & Beta Showcase */}
       <section className="betaRelease wrap" id="beta" data-reveal>
         <div className="betaReleaseIntro">
-          <p className="sectionLabel">Lexora {betaVersion}</p>
+          <p className="sectionLabel">Lexora {currentVersion} · {betaVersion}</p>
           <h2>{zh ? "从查词、整理，到真正记住。" : "From looking words up to truly remembering them."}</h2>
-          <p>{zh ? "新的学习 Beta 已把完整词典、个人词汇书和间隔重复学习合并到同一个流畅界面中。网页端可立即体验，应用端可选择 Beta 安装包。" : "The new learning Beta unifies the full dictionary, personal vocabulary books, and spaced repetition in one fluid experience. Try it on the web or install a Beta build."}</p>
+          <p>{zh ? "全新学习系统已将完整词典、个人词汇书、真人发音与四阶段间隔重复学习融为一体。点击右侧实时试玩四个学习阶段，或立即打开网页版开始背词。" : "The rebuilt learning experience unifies the dictionary, personal vocabulary books, studio pronunciation, and 4-stage spaced repetition. Try all four stages live on the right or launch the web app."}</p>
           <div className="betaReleaseActions">
-            <Link href="/app/beta">{zh ? "打开网页端 Beta" : "Open the web Beta"} <span>↗</span></Link>
-            <button onClick={() => { setDownloadChannel("beta"); document.querySelector("#download")?.scrollIntoView({ behavior: "smooth" }); }}>{zh ? "下载应用 Beta" : "Download app Beta"} <span>↓</span></button>
+            <Link href="/app/beta">{zh ? "打开网页端学习" : "Open web learning"} <span>↗</span></Link>
+            <button onClick={() => { setDownloadChannel("stable"); document.querySelector("#download")?.scrollIntoView({ behavior: "smooth" }); }}>{zh ? `下载 ${currentVersion} 正式版` : `Download ${currentVersion}`} <span>↓</span></button>
+          </div>
+          <div className="betaReleaseGrid betaReleaseGridCompact">
+            {(zh ? [
+              ["01", "四阶段完整闭环", "看词选义 → 听音辨义 → 语境填空 → 拼写输出，答错自动复测。"],
+              ["02", "自由组合词库", "支持从生成词汇书、搜索历史、收藏词条与四六级/考研/雅思词库自由选词。"],
+              ["03", "全屏沉浸专注", "学习时自动隐去多余导航，支持键盘快捷键（1–4 / R / K）与一键切换美英音。"],
+              ["04", "更安全的本地管理", "双语释义补全后才进入学习；缓存逐项显示占用大小，支持通道自动更新。"],
+            ] : [
+              ["01", "4-stage mastery loop", "Recognition, listening, context cloze, and active spelling with instant error re-queuing."],
+              ["02", "Mix your own sources", "Study generated books, search history, individual entries, and preset exam packs."],
+              ["03", "Distraction-free focus", "Full-screen study mode with keyboard shortcuts (1–4, R, K) and one-tap US/UK audio."],
+              ["04", "Safer local management", "Learning waits for bilingual definitions, cache usage is transparent, and updates stay verified."],
+            ]).map(([number, title, body]) => (
+              <article key={number}><span>{number}</span><h3>{title}</h3><p>{body}</p></article>
+            ))}
           </div>
         </div>
-        <div className="betaReleaseGrid">
-          {(zh ? [
-            ["01", "完整学习闭环", "今日新词与今日复习分开安排，评分会形成真实的间隔复习计划。"],
-            ["02", "自由组合词库", "从生成记录、搜索历史、单独词条和可下载预设词库选择学习内容。"],
-            ["03", "跨端统一体验", "网页、Android、Windows、Linux 与 macOS 使用一致的信息结构；macOS 保留原生 SwiftUI 与 Liquid Glass。"],
-            ["04", "更安全的本地管理", "双语释义补全后才进入学习；缓存逐项显示占用大小，Beta 同时接收测试版和正式版更新。"],
-          ] : [
-            ["01", "A complete learning loop", "Separate new learning from due review and build a real spaced-repetition schedule from every rating."],
-            ["02", "Mix your own sources", "Study generated books, search history, individual entries, and downloadable preset packs."],
-            ["03", "One cross-platform structure", "Web, Android, Windows, Linux, and macOS share one information model, with native SwiftUI and Liquid Glass on macOS."],
-            ["04", "Safer local management", "Learning waits for bilingual definitions, cache usage is shown per category, and Beta checks both Beta and stable updates."],
-          ]).map(([number, title, body]) => <article key={number}><span>{number}</span><h3>{title}</h3><p>{body}</p></article>)}
+        <div className="betaInteractiveCol">
+          <InteractiveFourStageDemo zh={zh} />
         </div>
       </section>
 
+      {/* All-Platform Download Hub */}
       <section className="download wrap" id="download" data-reveal>
         <div>
           <p className="sectionLabel">{zh ? "所有设备" : "Every device"}</p>
           <h2>{zh ? "词汇跟着你走。" : "Your words go with you."}</h2>
-          <p>{zh ? "Lexora 会在本地识别你的设备并推荐对应版本；设备信息不会上传。你也可以随时选择其他平台。" : "Lexora detects your device locally and recommends the matching build without uploading device data. You can still choose another platform."}</p>
+          <p>{zh ? "Lexora 会在本地识别你的设备并推荐对应版本；设备信息不会上传。正式版现已完整支持 macOS、Windows、Android、iOS 与 Linux 五大平台。" : "Lexora detects your device locally and recommends the matching build without uploading device data. Stable now ships for macOS, Windows, Android, iOS, and Linux."}</p>
         </div>
         <div className="downloadChoices">
           <div className="downloadChannel" role="group" aria-label={zh ? "下载版本" : "Download channel"}>
@@ -590,16 +765,12 @@ export default function Home() {
               <span>
                 <strong>{recommendedPlatform
                   ? `Lexora for ${recommendedPlatform.name}`
-                  : detectedPlatform === "ios"
-                    ? (zh ? "iPhone / iPad 暂无对应版本" : "No iPhone / iPad build yet")
-                    : detectedPlatform === "unknown"
-                      ? (zh ? "选择适合你的版本" : "Choose the right version")
-                      : (zh ? "正在识别设备…" : "Detecting your device…")}</strong>
+                  : detectedPlatform === "unknown"
+                    ? (zh ? "选择适合你的版本" : "Choose the right version")
+                    : (zh ? "正在识别设备…" : "Detecting your device…")}</strong>
                 <small>{recommendedPlatform
                   ? (zh ? recommendedPlatform.noteZh : recommendedPlatform.noteEn)
-                  : detectedPlatform === "ios"
-                    ? (zh ? "可在 Android 或电脑上使用 Lexora" : "Use Lexora on Android or a computer")
-                    : (zh ? "Android、macOS、Windows 与 Linux" : "Android, macOS, Windows, and Linux")}</small>
+                  : (zh ? "macOS、Windows、Android、iOS 与 Linux" : "macOS, Windows, Android, iOS, and Linux")}</small>
               </span>
             </div>
             {recommendedPlatform ? (
@@ -614,17 +785,17 @@ export default function Home() {
             {orderedPlatforms.map((platform) => {
               const PlatformIcon = platform.Icon;
               return (
-              <a
-                className={platform.key === detectedPlatform ? "isRecommended" : undefined}
-                key={platform.name}
-                href={`/downloads/${platform.file}`}
-                onClick={(event) => { event.preventDefault(); setDownloadChoice(platform.key); }}
-              >
-                <span className={`platformIcon platformIcon-${platform.key}`} aria-hidden="true"><PlatformIcon /></span>
-                <span><strong>{platform.name}</strong><small>{zh ? platform.noteZh : platform.noteEn}</small></span>
-                {platform.key === detectedPlatform && <span className="platformRecommendedLabel">{zh ? "推荐" : "Recommended"}</span>}
-                <span className="downloadArrow">↓</span>
-              </a>
+                <a
+                  className={platform.key === detectedPlatform ? "isRecommended" : undefined}
+                  key={platform.name}
+                  href={`/downloads/${platform.file}`}
+                  onClick={(event) => { event.preventDefault(); setDownloadChoice(platform.key); }}
+                >
+                  <span className={`platformIcon platformIcon-${platform.key}`} aria-hidden="true"><PlatformIcon /></span>
+                  <span><strong>{platform.name}</strong><small>{zh ? platform.noteZh : platform.noteEn}</small></span>
+                  {platform.key === detectedPlatform && <span className="platformRecommendedLabel">{zh ? "推荐" : "Recommended"}</span>}
+                  <span className="downloadArrow">↓</span>
+                </a>
               );
             })}
           </div>
@@ -633,17 +804,20 @@ export default function Home() {
             <p>{zh ? "需要回退时，可继续下载以前的稳定版本。安装前请先备份重要生成文件。" : "Need to roll back? Previous stable versions remain available. Back up important generated files before installing."}</p>
             {releaseManifest.historicalDownloads.map((release) => (
               <div className="historicalGrid" key={release.version}>
-                {stablePlatforms.map((platform) => {
-                  const PlatformIcon = platform.Icon;
-                  const href = release.downloads[platform.key];
-                  return (
-                    <a key={`${release.version}-${platform.key}`} href={href} download>
-                      <PlatformIcon aria-hidden="true" />
-                      <span>{platform.name}<small>Lexora {release.version}</small></span>
-                      <b>↓</b>
-                    </a>
-                  );
-                })}
+                {stablePlatforms
+                  .filter((platform) => platform.key in release.downloads)
+                  .map((platform) => {
+                    const PlatformIcon = platform.Icon;
+                    const href = release.downloads[platform.key as keyof typeof release.downloads];
+                    if (!href) return null;
+                    return (
+                      <a key={`${release.version}-${platform.key}`} href={href} download>
+                        <PlatformIcon aria-hidden="true" />
+                        <span>{platform.name}<small>Lexora {release.version}</small></span>
+                        <b>↓</b>
+                      </a>
+                    );
+                  })}
               </div>
             ))}
           </details>
@@ -673,6 +847,7 @@ export default function Home() {
         </div>
       )}
 
+      {/* Release Notes (no data-reveal per SSR contract) */}
       <section className="releaseNotes wrap" id="release-notes">
         <div className="releaseNotesIntro">
           <p className="sectionLabel">
@@ -681,14 +856,14 @@ export default function Home() {
               : `Version ${releaseManifest.version}`}
           </p>
           <h2>{zh ? "一次完整的跨平台升级。" : "One complete cross-platform upgrade."}</h2>
-          <p>{zh ? "从独立词典搜索到更流畅的动画、稳定更新和统一发布链路，以下内容合并为一个完整版本。" : "From dedicated dictionary search to smoother motion, reliable updates, and one release pipeline, everything below ships as a single complete version."}</p>
+          <p>{zh ? "从液态玻璃界面、四阶段学习系统、真人发音到统一五平台发布链路，以下内容合并为一个完整正式版本。" : "From Liquid Glass UI, 4-stage learning, and real studio audio to one unified five-platform release pipeline, everything below ships as one complete stable version."}</p>
         </div>
         <div className="releaseNotesGrid">
           {releaseManifest.releaseNoteSections[zh ? "zh" : "en"].map((section) => (
-            <article key={section.title}>
+            <SpotlightCard key={section.title} className="releaseNoteCard">
               <h3>{section.title}</h3>
               <ul>{section.items.map((item) => <li key={item}>{item}</li>)}</ul>
-            </article>
+            </SpotlightCard>
           ))}
         </div>
       </section>
