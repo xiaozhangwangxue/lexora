@@ -220,14 +220,7 @@ class _LexoraGlassSurfaceState extends State<LexoraGlassSurface> {
         ? Container(
             margin: widget.margin,
             decoration: BoxDecoration(
-              color: widget.tintColor ?? scheme.surface,
               borderRadius: radius,
-              border: Border.all(
-                color: scheme.outlineVariant.withValues(
-                  alpha: isDark ? .55 : .78,
-                ),
-                width: 1,
-              ),
               boxShadow: widget.elevated
                   ? [
                       BoxShadow(
@@ -248,8 +241,24 @@ class _LexoraGlassSurfaceState extends State<LexoraGlassSurface> {
                       ),
                     ],
             ),
-            clipBehavior: Clip.antiAlias,
-            child: surfaceWithEffects(innerContent),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: surfaceWithEffects(
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: widget.tintColor ?? scheme.surface,
+                    borderRadius: radius,
+                    border: Border.all(
+                      color: scheme.outlineVariant.withValues(
+                        alpha: isDark ? .55 : .78,
+                      ),
+                      width: 1,
+                    ),
+                  ),
+                  child: innerContent,
+                ),
+              ),
+            ),
           )
         : Container(
             margin: widget.margin,
