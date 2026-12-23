@@ -320,8 +320,8 @@
         "https://lexora-official.xiaozhangwangxue.workers.dev/updates/lexora-android-v4.1.1.apk",
         "https://github.com/xiaozhangwangxue/lexora/releases/download/v4.1.1/lexora-android-v4.1.1.apk"
       ],
-      "sha256": "",
-      "size": 0
+      "sha256": "ec336ff8ea9ae98ca044736aa94bd0bbaf8017f5c73a44b2e5aa05bd84e1779b",
+      "size": 112830822
     },
     "macos": {
       "filename": "lexora-macos-v4.1.1.dmg",
@@ -331,8 +331,8 @@
         "https://lexora-official.xiaozhangwangxue.workers.dev/updates/lexora-macos-v4.1.1.dmg",
         "https://github.com/xiaozhangwangxue/lexora/releases/download/v4.1.1/lexora-macos-v4.1.1.dmg"
       ],
-      "sha256": "",
-      "size": 0
+      "sha256": "0d667176c475db2ff50ffc13ab49062c0023223f02b51ede3c990c5977d7125c",
+      "size": 58743971
     },
     "windows": {
       "filename": "lexora-windows-v4.1.1-setup.exe",
@@ -342,8 +342,8 @@
         "https://lexora-official.xiaozhangwangxue.workers.dev/updates/lexora-windows-v4.1.1-setup.exe",
         "https://github.com/xiaozhangwangxue/lexora/releases/download/v4.1.1/lexora-windows-v4.1.1-setup.exe"
       ],
-      "sha256": "",
-      "size": 0
+      "sha256": "3587d89288d7ed6245634af93f9167e64df1196619aef94361b9f9b955147b57",
+      "size": 29409069
     },
     "linux": {
       "filename": "lexora-linux-v4.1.1.tar.gz",
@@ -353,8 +353,8 @@
         "https://lexora-official.xiaozhangwangxue.workers.dev/updates/lexora-linux-v4.1.1.tar.gz",
         "https://github.com/xiaozhangwangxue/lexora/releases/download/v4.1.1/lexora-linux-v4.1.1.tar.gz"
       ],
-      "sha256": "",
-      "size": 0
+      "sha256": "81c776efaa82471bf782e626ec2f9e383eb6dd9165f2a77cb220a8aab8147b1d",
+      "size": 35843599
     }
   },
   "historicalDownloads": [
