@@ -36,7 +36,7 @@ import {
 } from "react-icons/fi";
 import { LexoraWordmark } from "../lexora-wordmark";
 import stableReleaseManifest from "../../public/version.json";
-import { offlineLookup } from "./offline-lexicon";
+import { AccountSyncCard } from "./account-sync-card";
 import { coreDictionaryEntry } from "./dictionary-core";
 import {
   deleteGeneratedFile,
@@ -923,46 +923,6 @@ function SearchView({
     setLoading(true);
     setShowSuggestions(false);
     try {
-      // A damaged or very large local cache must never keep the search button
-      // spinning forever. Online lookup remains available after this deadline.
-      const localEntry = await settleWithin(
-        offlineLookup(normalized),
-        450,
-      ).catch(() => null);
-      if (localEntry) {
-        const displayedEntry = withDisplaySenses(localEntry);
-        setEntry(displayedEntry);
-        const localRecord: SearchRecord = {
-          id: crypto.randomUUID(),
-          query: normalized,
-          resolvedWord: localEntry.word,
-          searchedAt: Date.now(),
-          difficulty: localEntry.difficulty,
-          frequency: localEntry.frequency,
-          entry: displayedEntry,
-        };
-        setSearches((current) =>
-          [
-            localRecord,
-            ...current.filter((item) => item.query !== normalized),
-          ].slice(0, 500),
-        );
-        void withChineseDisplaySenses(displayedEntry)
-          .then((translatedEntry) => {
-            if (activeSearch.current !== requestId) return;
-            setEntry(translatedEntry);
-            setSearches((current) =>
-              current.map((item) =>
-                item.id === localRecord.id
-                  ? { ...item, entry: translatedEntry }
-                  : item,
-              ),
-            );
-          })
-          .catch(() => undefined);
-        logEvent("offline-lookup", { term: normalized });
-        return;
-      }
       const cloudLookup = fetchFullEntry(normalized).then((result) => {
         if (!result) throw new Error(`没有找到“${normalized}”的可靠释义`);
         return result;
@@ -3015,6 +2975,7 @@ function SettingsView({
           </a>
         }
       />
+      <AccountSyncCard onSynced={notify} />
       <section className={`${styles.card} ${styles.introCard}`}>
         <Image
           src="/favicon.png"

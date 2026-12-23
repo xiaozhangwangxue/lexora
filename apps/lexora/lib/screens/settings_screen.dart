@@ -8,8 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app_version.dart';
 import '../l10n/app_localizations.dart';
 import '../models/word_entry.dart';
+import '../services/account_sync_service.dart';
 import '../services/developer_log_service.dart';
-import '../services/offline_lexicon_service.dart';
 import '../services/pdf_service.dart';
 import '../services/pdf_settings_service.dart';
 import '../services/server_acceleration_service.dart';
@@ -39,7 +39,7 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  final _offlineLexicon = OfflineLexiconService.instance;
+  final _accountSync = AccountSyncService.instance;
   final _serverAcceleration = ServerAccelerationService.instance;
 
   PdfSettings get settings => widget.settings;
@@ -51,17 +51,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final sizes = await Future.wait<int>([
       widget.onGetSearchCacheSize().catchError((_) => 0),
       UpdateService.cachedInstallerBytes(),
-      Future.value(
-        _offlineLexicon.installed.values.fold<int>(
-          0,
-          (total, lexicon) => total + lexicon.bytes,
-        ),
-      ),
     ]);
     if (!context.mounted) return;
     var searchCache = true;
     var installerCache = false;
-    var offlineLexicons = false;
     var busy = false;
     String? result;
     await showDialog<void>(
@@ -70,7 +63,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
           Future<void> clearSelected() async {
-            if (!searchCache && !installerCache && !offlineLexicons) return;
+            if (!searchCache && !installerCache) return;
             setDialogState(() {
               busy = true;
               result = null;
@@ -80,7 +73,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (installerCache) {
                 await UpdateService.cleanupCachedInstallers();
               }
-              if (offlineLexicons) await _offlineLexicon.removeAll();
               setDialogState(() {
                 result = strings.isZh
                     ? '所选缓存已清除。词汇书、生成记录、搜索历史和学习进度均已保留。'
@@ -149,25 +141,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             : '${_formatFileSize(sizes[1])} used; only removes installers in the temporary folder.',
                       ),
                     ),
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: offlineLexicons,
-                      onChanged: busy || _offlineLexicon.downloading
-                          ? null
-                          : (value) => setDialogState(
-                              () => offlineLexicons = value ?? false,
-                            ),
-                      title: Text(
-                        strings.isZh
-                            ? '已下载的离线词典包'
-                            : 'Downloaded offline dictionaries',
-                      ),
-                      subtitle: Text(
-                        strings.isZh
-                            ? '占用 ${_formatFileSize(sizes[2])}；删除极速版和完整版，联网查词不受影响。'
-                            : '${_formatFileSize(sizes[2])} used; removes Fast and Full editions without affecting online lookup.',
-                      ),
-                    ),
                     if (result != null) ...[
                       const SizedBox(height: 8),
                       Text(
@@ -193,9 +166,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Text(strings.close),
               ),
               FilledButton.icon(
-                onPressed:
-                    busy ||
-                        (!searchCache && !installerCache && !offlineLexicons)
+                onPressed: busy || (!searchCache && !installerCache)
                     ? null
                     : clearSelected,
                 icon: busy
@@ -220,21 +191,149 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void initState() {
     super.initState();
-    _offlineLexicon.addListener(_offlineLexiconChanged);
+    _accountSync.addListener(_accountSyncChanged);
     _serverAcceleration.addListener(_serverAccelerationChanged);
-    unawaited(_offlineLexicon.initialize());
+    unawaited(_accountSync.initialize());
     unawaited(_serverAcceleration.initialize());
   }
 
   @override
   void dispose() {
-    _offlineLexicon.removeListener(_offlineLexiconChanged);
+    _accountSync.removeListener(_accountSyncChanged);
     _serverAcceleration.removeListener(_serverAccelerationChanged);
     super.dispose();
   }
 
-  void _offlineLexiconChanged() {
+  void _accountSyncChanged() {
     if (mounted) setState(() {});
+  }
+
+  Future<void> _showAccountDialog(
+    BuildContext context, {
+    required bool isRegister,
+  }) async {
+    final strings = AppLocalizations.of(context);
+    final contactController = TextEditingController();
+    final nicknameController = TextEditingController();
+    final passwordController = TextEditingController();
+    var submitting = false;
+    String? errorText;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          Future<void> submit() async {
+            setDialogState(() {
+              submitting = true;
+              errorText = null;
+            });
+            try {
+              if (isRegister) {
+                await _accountSync.register(
+                  contact: contactController.text,
+                  nickname: nicknameController.text,
+                  password: passwordController.text,
+                );
+              } else {
+                await _accountSync.login(
+                  account: contactController.text,
+                  password: passwordController.text,
+                );
+              }
+              if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+            } catch (error) {
+              setDialogState(() {
+                errorText = error.toString().replaceFirst('Exception: ', '');
+              });
+            } finally {
+              if (dialogContext.mounted) {
+                setDialogState(() => submitting = false);
+              }
+            }
+          }
+
+          return AlertDialog(
+            title: Text(
+              isRegister
+                  ? (strings.isZh ? '注册 Lexora 账号' : 'Create Lexora account')
+                  : (strings.isZh ? '登录 Lexora 账号' : 'Sign in to Lexora'),
+            ),
+            content: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: contactController,
+                      decoration: InputDecoration(
+                        labelText: isRegister
+                            ? (strings.isZh ? '手机号或邮箱' : 'Phone or Email')
+                            : (strings.isZh
+                                ? '手机号 / 邮箱 / 昵称'
+                                : 'Phone / Email / Nickname'),
+                      ),
+                    ),
+                    if (isRegister) ...[
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: nicknameController,
+                        decoration: InputDecoration(
+                          labelText: strings.isZh
+                              ? '昵称（2–24 字符，不可重复）'
+                              : 'Nickname (unique, 2–24 chars)',
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: passwordController,
+                      obscureText: true,
+                      decoration: InputDecoration(
+                        labelText: strings.isZh
+                            ? '密码（至少 6 位）'
+                            : 'Password (6+ chars)',
+                      ),
+                    ),
+                    if (errorText != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        errorText!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: submitting
+                    ? null
+                    : () => Navigator.of(dialogContext).pop(),
+                child: Text(strings.cancel),
+              ),
+              FilledButton(
+                onPressed: submitting ? null : submit,
+                child: Text(
+                  submitting
+                      ? (strings.isZh ? '提交中…' : 'Submitting…')
+                      : (isRegister
+                          ? (strings.isZh ? '注册并登录' : 'Register')
+                          : (strings.isZh ? '登录' : 'Sign in')),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    contactController.dispose();
+    nicknameController.dispose();
+    passwordController.dispose();
   }
 
   void _serverAccelerationChanged() {
@@ -247,72 +346,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'settings.server_acceleration_changed',
       data: {'enabled': value},
     );
-  }
-
-  Future<void> _activateOfflineLexicon(
-    BuildContext context,
-    OfflineLexiconEdition? edition,
-  ) async {
-    try {
-      await _offlineLexicon.activate(edition);
-    } catch (error) {
-      if (context.mounted) {
-        final strings = AppLocalizations.of(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(strings.offlineLexiconFailed('$error'))),
-        );
-      }
-    }
-  }
-
-  Future<void> _downloadOfflineLexicon(
-    BuildContext context,
-    OfflineLexiconEdition edition,
-  ) async {
-    final strings = AppLocalizations.of(context);
-    try {
-      final manifest =
-          _offlineLexicon.manifest ?? await _offlineLexicon.refreshManifest();
-      if (!context.mounted) return;
-      final package = manifest.packages[edition];
-      if (package == null) {
-        throw StateError('Package is not available yet.');
-      }
-      final name = edition == OfflineLexiconEdition.fast20k
-          ? strings.fastLexicon
-          : strings.fullLexicon;
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(strings.downloadLexiconTitle),
-          content: Text(
-            strings.downloadLexiconBody(
-              name,
-              _formatFileSize(package.archiveBytes),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(strings.cancel),
-            ),
-            FilledButton.icon(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              icon: const Icon(Icons.download_rounded),
-              label: Text(strings.downloadLexicon),
-            ),
-          ],
-        ),
-      );
-      if (confirmed != true) return;
-      await _offlineLexicon.download(edition);
-    } catch (error) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(strings.offlineLexiconFailed('$error'))),
-        );
-      }
-    }
   }
 
   Future<void> _setDeveloperMode(bool value) async {
@@ -575,46 +608,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         SnackBar(content: Text(strings.updateFailed(error.toString()))),
       );
     }
-  }
-
-  Widget _buildOfflinePackageTile(
-    BuildContext context,
-    OfflineLexiconEdition edition, {
-    required IconData icon,
-    required String title,
-    required String subtitle,
-  }) {
-    final strings = AppLocalizations.of(context);
-    final installed = _offlineLexicon.installed[edition];
-    final package = _offlineLexicon.manifest?.packages[edition];
-    final selected = _offlineLexicon.activeEdition == edition;
-    final details = <String>[
-      subtitle,
-      if (installed != null)
-        '${strings.offlineLexiconRows(installed.rows)} · v${installed.version}'
-      else if (package != null)
-        '${strings.offlineLexiconRows(package.rows)} · ${_formatFileSize(package.archiveBytes)}',
-    ].join('\n');
-    final busy = _offlineLexicon.downloading;
-    return _OfflineLexiconTile(
-      icon: icon,
-      title: title,
-      subtitle: details,
-      selected: selected,
-      status: selected
-          ? strings.offlineLexiconInstalled
-          : installed != null
-          ? strings.offlineLexiconAvailable
-          : null,
-      buttonLabel: installed != null
-          ? strings.useLexicon
-          : strings.downloadLexicon,
-      onPressed: busy
-          ? null
-          : installed != null
-          ? () => _activateOfflineLexicon(context, edition)
-          : () => _downloadOfflineLexicon(context, edition),
-    );
   }
 
   @override
@@ -900,61 +893,110 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       const SizedBox(height: 18),
                       _SettingsSection(
-                        title: strings.offlineLexicon,
-                        icon: Icons.offline_bolt_rounded,
+                        title: strings.isZh ? '账号与跨端进度同步' : 'Account & Sync Relay',
+                        icon: Icons.sync_rounded,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              strings.offlineLexiconHint,
+                              strings.isZh
+                                  ? 'R2 仅保存账号信息，学习进度不存 R2，仅通过服务器临时中转在同账号设备间同步。'
+                                  : 'R2 stores account info only. Learning progress is relayed transiently through the server between signed-in devices.',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 height: 1.5,
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
                             const SizedBox(height: 14),
-                            _OfflineLexiconTile(
-                              icon: Icons.cloud_outlined,
-                              title: strings.onlineLexicon,
-                              subtitle: strings.isZh
-                                  ? '无需下载，自动使用双服务器和原有词典来源'
-                                  : 'No download; uses the dual-server service and existing providers',
-                              selected: _offlineLexicon.activeEdition == null,
-                              buttonLabel: strings.useOnlineOnly,
-                              onPressed: _offlineLexicon.downloading
-                                  ? null
-                                  : () =>
-                                        _activateOfflineLexicon(context, null),
-                            ),
-                            const Divider(height: 22),
-                            _buildOfflinePackageTile(
-                              context,
-                              OfflineLexiconEdition.fast20k,
-                              icon: Icons.bolt_rounded,
-                              title: strings.fastLexicon,
-                              subtitle: strings.fastLexiconHint,
-                            ),
-                            const Divider(height: 22),
-                            _buildOfflinePackageTile(
-                              context,
-                              OfflineLexiconEdition.full,
-                              icon: Icons.library_books_rounded,
-                              title: strings.fullLexicon,
-                              subtitle: strings.fullLexiconHint,
-                            ),
-                            if (_offlineLexicon.downloading) ...[
-                              const SizedBox(height: 15),
-                              LinearProgressIndicator(
-                                value: _offlineLexicon.downloadProgress,
-                              ),
-                              const SizedBox(height: 7),
+                            if (_accountSync.isLoggedIn) ...[
                               Text(
-                                strings.downloadingLexicon,
+                                '${_accountSync.user!.nickname} (${_accountSync.user!.contact})',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                strings.isZh
+                                    ? '同账号在线其他设备：${_accountSync.onlinePeers} 台'
+                                    : 'Other online devices: ${_accountSync.onlinePeers}',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
-                            ],
+                              if (_accountSync.lastStatus != null) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  _accountSync.lastStatus!,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  FilledButton.icon(
+                                    onPressed: _accountSync.busy
+                                        ? null
+                                        : () => unawaited(
+                                            _accountSync.pushProgress(),
+                                          ),
+                                    icon: const Icon(Icons.upload_rounded),
+                                    label: Text(
+                                      strings.isZh ? '发送当前进度' : 'Relay Progress',
+                                    ),
+                                  ),
+                                  OutlinedButton.icon(
+                                    onPressed: _accountSync.busy
+                                        ? null
+                                        : () => unawaited(
+                                            _accountSync.pullProgress(),
+                                          ),
+                                    icon: const Icon(Icons.download_rounded),
+                                    label: Text(
+                                      strings.isZh ? '拉取其他设备进度' : 'Pull Progress',
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: _accountSync.busy
+                                        ? null
+                                        : () => unawaited(_accountSync.logout()),
+                                    child: Text(
+                                      strings.isZh ? '退出登录' : 'Sign out',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ] else
+                              Wrap(
+                                spacing: 10,
+                                runSpacing: 8,
+                                children: [
+                                  FilledButton.icon(
+                                    onPressed: () => _showAccountDialog(
+                                      context,
+                                      isRegister: false,
+                                    ),
+                                    icon: const Icon(Icons.login_rounded),
+                                    label: Text(
+                                      strings.isZh ? '登录账号' : 'Sign in',
+                                    ),
+                                  ),
+                                  OutlinedButton.icon(
+                                    onPressed: () => _showAccountDialog(
+                                      context,
+                                      isRegister: true,
+                                    ),
+                                    icon: const Icon(Icons.person_add_rounded),
+                                    label: Text(
+                                      strings.isZh ? '注册新账号' : 'Register',
+                                    ),
+                                  ),
+                                ],
+                              ),
                           ],
                         ),
                       ),
@@ -1149,111 +1191,6 @@ String _formatFileSize(int bytes) {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
   return '${(bytes / 1024).toStringAsFixed(1)} KB';
-}
-
-class _OfflineLexiconTile extends StatelessWidget {
-  const _OfflineLexiconTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.selected,
-    required this.buttonLabel,
-    required this.onPressed,
-    this.status,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool selected;
-  final String? status;
-  final String buttonLabel;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      curve: const Cubic(.23, 1, .32, 1),
-      padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-      decoration: BoxDecoration(
-        color: selected
-            ? theme.colorScheme.primaryContainer.withValues(alpha: .55)
-            : theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: selected
-              ? theme.colorScheme.primary.withValues(alpha: .42)
-              : theme.colorScheme.outlineVariant.withValues(alpha: .65),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: selected
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Icon(
-              selected ? Icons.check_rounded : icon,
-              color: selected
-                  ? theme.colorScheme.onPrimary
-                  : theme.colorScheme.onSecondaryContainer,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        title,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    if (status != null) ...[
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          status!,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    height: 1.35,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          if (!selected)
-            TextButton(onPressed: onPressed, child: Text(buttonLabel)),
-        ],
-      ),
-    );
-  }
 }
 
 class _UpdateDownloadDialog extends StatefulWidget {

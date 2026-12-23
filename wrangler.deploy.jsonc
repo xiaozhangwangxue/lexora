@@ -12,6 +12,8 @@
       "/api/web/*",
       "/api/dictionary/*",
       "/api/translate/*",
+      "/api/auth/*",
+      "/api/sync/*",
       "/version.json",
       "/beta-version.json"
     ],

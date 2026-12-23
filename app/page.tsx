@@ -684,10 +684,10 @@ export default function Home() {
         <SpotlightCard className="feature featureCompact" data-reveal>
           <span className="featureNumber">05</span>
           <div className="bentoMiniVisual formatChipsMini" aria-hidden="true">
-            <span>TXT</span><span>PDF</span><span>DOC</span><span>DOCX</span><span>{zh ? "拖拽排序" : "Drag Reorder"}</span><span>{zh ? "离线词库" : "Offline Lexicon"}</span>
+            <span>TXT</span><span>PDF</span><span>DOC</span><span>DOCX</span><span>{zh ? "拖拽排序" : "Drag Reorder"}</span><span>{zh ? "跨端同步" : "Sync Relay"}</span>
           </div>
-          <h3>{zh ? "多源批量导入，自定义排版与离线词库。" : "Batch import, custom layouts & offline lexicon."}</h3>
-          <p>{zh ? "支持从 TXT、PDF、DOC、DOCX 批量识别词表，长按拖拽或按难度/长度/A–Z 排序；内置可选离线词库下载与分类缓存清理，完全本地存储更隐私。" : "Import lists from TXT, PDF, DOC, or DOCX, drag-reorder or sort by difficulty/length/A–Z, download offline lexicons, and manage local cache cleanly."}</p>
+          <h3>{zh ? "多源批量导入，自定义排版与账号中转同步。" : "Batch import, custom layouts & account sync."}</h3>
+          <p>{zh ? "支持从 TXT、PDF、DOC、DOCX 批量识别词表，长按拖拽或按难度/长度/A–Z 排序；支持账号登录与服务器中转跨端同步学习进度，隐私更可控。" : "Import lists from TXT, PDF, DOC, or DOCX, drag-reorder or sort by difficulty/length/A–Z, and sync learning progress across devices via server relay."}</p>
         </SpotlightCard>
 
         <SpotlightCard className="feature featureWideGlass" beam data-reveal>

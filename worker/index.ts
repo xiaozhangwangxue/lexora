@@ -5,6 +5,7 @@ import {
   DEFAULT_IMAGE_SIZES,
 } from "vinext/server/image-optimization";
 import handler from "vinext/server/app-router-entry";
+import { handleAccountOrSyncApi } from "./account-sync";
 
 interface Env {
   ASSETS: Fetcher;
@@ -258,14 +259,70 @@ function conciseEdgeChinese(raw: string): string {
     .join("；");
 }
 
+async function translateWithClients5Batch(
+  texts: string[],
+  timeoutMs = 2200,
+): Promise<string[] | null> {
+  if (texts.length === 0) return [];
+  const params = new URLSearchParams({
+    client: "dict-chrome-ex",
+    sl: "en",
+    tl: "zh-CN",
+  });
+  for (const item of texts) {
+    params.append("q", item.replace(/\r?\n+/g, " ").trim());
+  }
+  try {
+    const response = await fetch(
+      `https://clients5.google.com/translate_a/t?${params.toString()}`,
+      {
+        method: "GET",
+        headers: {
+          accept: "application/json",
+          "user-agent":
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        },
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    );
+    if (!response.ok) return null;
+    const body = await response.json();
+    if (Array.isArray(body) && body.length === texts.length) {
+      const results = body.map((entry) => {
+        if (typeof entry === "string") return entry.trim();
+        if (Array.isArray(entry) && typeof entry[0] === "string") {
+          return entry[0].trim();
+        }
+        return "";
+      });
+      if (results.some((item) => item.length > 0)) return results;
+    }
+  } catch {
+    // Fall through to secondary translation provider.
+  }
+  return null;
+}
+
 async function translateJoinedGoogleBatch(
   texts: string[],
-  timeoutMs = 520,
+  timeoutMs = 1200,
 ): Promise<Map<number, string>> {
   const result = new Map<number, string>();
   if (texts.length === 0) return result;
-  const tagged = texts
-    .map((item, i) => `[${i}] ${item.replace(/\r?\n+/g, " ").trim()}`)
+  // 1. Primary: clients5 multi-q native JSON array (zero newline bugs, no 429)
+  const clients5 = await translateWithClients5Batch(texts, timeoutMs);
+  if (clients5) {
+    for (let i = 0; i < clients5.length; i++) {
+      if (clients5[i]) result.set(i, clients5[i]);
+    }
+    if (result.size === texts.length) return result;
+  }
+  // 2. Fallback: numbered-tag translate.google.com POST
+  const remainingIndexes = texts
+    .map((_, i) => (result.has(i) ? -1 : i))
+    .filter((i) => i >= 0);
+  const tagged = remainingIndexes
+    .map((origIdx) => `[${origIdx}] ${texts[origIdx].replace(/\r?\n+/g, " ").trim()}`)
     .join("\n");
   const params = new URLSearchParams({
     client: "gtx",
@@ -274,56 +331,37 @@ async function translateJoinedGoogleBatch(
     dt: "t",
     q: tagged,
   });
-  const useGet = tagged.length <= 1400;
   try {
     const response = await fetch(
-      useGet
-        ? `https://translate.googleapis.com/translate_a/single?${params.toString()}`
-        : "https://translate.googleapis.com/translate_a/single",
-      useGet
-        ? {
-            method: "GET",
-            headers: {
-              accept: "application/json",
-              "user-agent": "Mozilla/5.0 Lexora/4",
-            },
-            signal: AbortSignal.timeout(timeoutMs),
-          }
-        : {
-            method: "POST",
-            headers: {
-              accept: "application/json",
-              "content-type":
-                "application/x-www-form-urlencoded;charset=UTF-8",
-              "user-agent": "Mozilla/5.0 Lexora/4",
-            },
-            body: params.toString(),
-            signal: AbortSignal.timeout(timeoutMs),
-          },
+      "https://translate.google.com/translate_a/single",
+      {
+        method: "POST",
+        headers: {
+          accept: "application/json",
+          "content-type": "application/x-www-form-urlencoded;charset=UTF-8",
+          "user-agent": "Mozilla/5.0 Lexora/4",
+        },
+        body: params.toString(),
+        signal: AbortSignal.timeout(Math.min(timeoutMs, 1500)),
+      },
     );
-    if (!response.ok) return result;
-    const translated = translatedTextFromGoogle(await response.json());
-    if (!translated) return result;
-    // Match [0] ... [1] ... (supporting fullwidth brackets ［0］ if Google localizes them)
-    const matcher = /[\[［]\s*(\d+)\s*[\]］]\s*([\s\S]*?)(?=[\[［]\s*\d+\s*[\]］]|$)/g;
-    let match: RegExpExecArray | null;
-    while ((match = matcher.exec(translated)) !== null) {
-      const idx = Number.parseInt(match[1], 10);
-      const val = match[2].replace(/\r?\n+/g, " ").trim();
-      if (idx >= 0 && idx < texts.length && val) {
-        result.set(idx, val);
-      }
-    }
-    if (result.size === 0) {
-      const lines = translated.split(/\r?\n/).map((line) => line.trim());
-      if (lines.length === texts.length) {
-        for (let i = 0; i < lines.length; i++) {
-          if (lines[i]) result.set(i, lines[i]);
+    if (response.ok) {
+      const translated = translatedTextFromGoogle(await response.json());
+      if (translated) {
+        const matcher =
+          /[\[［]\s*(\d+)\s*[\]］]\s*([\s\S]*?)(?=[\[［]\s*\d+\s*[\]］]|$)/g;
+        let match: RegExpExecArray | null;
+        while ((match = matcher.exec(translated)) !== null) {
+          const idx = Number.parseInt(match[1], 10);
+          const val = match[2].replace(/\r?\n+/g, " ").trim();
+          if (idx >= 0 && idx < texts.length && val && !result.has(idx)) {
+            result.set(idx, val);
+          }
         }
       }
     }
   } catch {
-    // Respect strict latency budget; never stall the lookup.
+    // Respect budget; MyMemory fallback runs below when permitted.
   }
   return result;
 }
@@ -332,7 +370,8 @@ async function translateTextsBatch(
   texts: string[],
   env: Env,
   ctx: ExecutionContext,
-  budgetMs = 520,
+  budgetMs = 2400,
+  allowMyMemoryFallback = true,
 ): Promise<string[]> {
   if (texts.length === 0) return [];
   const uniqueTexts = [...new Set(texts.map((t) => t.trim()).filter(Boolean))];
@@ -374,10 +413,9 @@ async function translateTextsBatch(
     }
   }
 
-  // 3. Single parallel wave of numbered-tag GET batches (<=10 items/chunk) to
-  // translate.googleapis.com — 100% newline-resilient, zero sequential retries!
+  // 3. Parallel clients5 multi-q batch translation (<=8 items/chunk)
   if (missing.length > 0) {
-    const chunkSize = 10;
+    const chunkSize = 8;
     const chunks: { text: string; key: Request }[][] = [];
     for (let i = 0; i < missing.length; i += chunkSize) {
       chunks.push(missing.slice(i, i + chunkSize));
@@ -403,6 +441,32 @@ async function translateTextsBatch(
         }
       }),
     );
+
+    // 4. Tertiary fallback (MyMemory) for any still-missing sentences when allowed
+    if (allowMyMemoryFallback) {
+      const stillMissing = missing.filter((item) => !resolved.has(item.text));
+      if (stillMissing.length > 0) {
+        await Promise.all(
+          stillMissing.slice(0, 6).map(async (item) => {
+            const translated = await translateEnglishToChinese(
+              item.text,
+              true,
+              1800,
+            );
+            if (!translated) return;
+            resolved.set(item.text, translated);
+            ctx.waitUntil(
+              cache.put(
+                item.key,
+                new Response(translated, {
+                  headers: { "cache-control": "public, max-age=2592000" },
+                }),
+              ),
+            );
+          }),
+        );
+      }
+    }
   }
 
   return texts.map((text) => resolved.get(text.trim()) ?? "");
@@ -1432,6 +1496,7 @@ const worker = {
             env,
             ctx,
             remainingBudget,
+            false,
           );
           for (let i = 0; i < toTranslate.length; i++) {
             if (translatedValues[i]) {
@@ -1663,11 +1728,14 @@ const worker = {
         headers: {
           "access-control-allow-origin": "*",
           "access-control-allow-methods": "GET, POST, OPTIONS",
-          "access-control-allow-headers": "content-type",
+          "access-control-allow-headers": "content-type, authorization",
           "access-control-max-age": "86400",
         },
       });
     }
+
+    const accountSyncResponse = await handleAccountOrSyncApi(request, env, url);
+    if (accountSyncResponse) return accountSyncResponse;
 
     if (url.pathname === "/_vinext/image") {
       const allowedWidths = [...DEFAULT_DEVICE_SIZES, ...DEFAULT_IMAGE_SIZES];

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { FiBookOpen, FiCheck, FiDatabase, FiDownload, FiExternalLink, FiHeadphones, FiInfo, FiSearch, FiSettings, FiTrash2, FiX } from "react-icons/fi";
 import { loadState } from "../../storage";
-import { clearOfflineLexiconCache, offlineLexiconCacheBytes } from "../../offline-lexicon";
+import { AccountSyncCard } from "../../account-sync-card";
 import type { GeneratedBook, SearchRecord } from "../../types";
 import { modeLabels, type ReviewMode, type StudyMode } from "../domain/types";
 import { useBetaStore } from "../store";
@@ -14,7 +14,7 @@ import styles from "../beta.module.css";
 
 const modes = Object.entries(modeLabels) as [ReviewMode, string][];
 
-type CacheSizes = { enrichment: number; packs: number; lexicon: number; pwa: number };
+type CacheSizes = { enrichment: number; packs: number; pwa: number };
 
 function formatBytes(bytes: number | null) {
   if (bytes === null) return "正在计算…";
@@ -64,7 +64,6 @@ export function SettingsView() {
   const [cacheSelection, setCacheSelection] = useState({
     enrichment: true,
     packs: false,
-    lexicon: false,
     pwa: false,
   });
 
@@ -143,7 +142,6 @@ export function SettingsView() {
       const tasks: Promise<unknown>[] = [];
       if (cacheSelection.enrichment) tasks.push(clearLocalEnrichmentCache());
       if (cacheSelection.packs) tasks.push(clearLearningPacks());
-      if (cacheSelection.lexicon) tasks.push(clearOfflineLexiconCache());
       if (cacheSelection.pwa && "caches" in window) {
         tasks.push(caches.keys().then((names) => Promise.all(names.map((name) => caches.delete(name)))));
       }
@@ -164,13 +162,12 @@ export function SettingsView() {
   }
 
   async function refreshCacheSizes() {
-    const [enrichment, packUsage, lexicon, pwa] = await Promise.all([
+    const [enrichment, packUsage, pwa] = await Promise.all([
       enrichmentCacheUsage().catch(() => ({ entries: enrichmentCacheEntries, bytes: 0 })),
       learningPackCacheUsage().catch(() => ({ packs: settings.installedLearningPacks.length, bytes: 0 })),
-      offlineLexiconCacheBytes().catch(() => 0),
       pwaCacheBytes().catch(() => 0),
     ]);
-    setCacheSizes({ enrichment: enrichment.bytes, packs: packUsage.bytes, lexicon, pwa });
+    setCacheSizes({ enrichment: enrichment.bytes, packs: packUsage.bytes, pwa });
   }
 
   function openCacheDialog() {
@@ -182,6 +179,8 @@ export function SettingsView() {
 
   return <div className={styles.page}>
     <div className={styles.pageTitle}><div><span className={styles.betaPill}>本地设置</span><h1>学习设置</h1><p>先选择学习内容，确认后再联网补全；已补全资料保存在当前设备。</p></div></div>
+
+    <AccountSyncCard />
 
     <section className={styles.settingsSection}>
       <div className={styles.settingsTitle}><FiBookOpen /><div><h2>学习内容</h2><p>单词库会完整展示这里已经选中的词汇书、预设词库和单独词条。</p></div></div>
@@ -240,7 +239,6 @@ export function SettingsView() {
         <div className={styles.cacheChoiceList}>
           <CacheChoice checked={cacheSelection.enrichment} onChange={(value) => setCacheSelection((current) => ({ ...current, enrichment: value }))} title="联网补全与查词缓存" detail={`占用 ${formatBytes(cacheSizes?.enrichment ?? null)} · ${enrichmentCacheEntries} 个词条；下次使用时会重新联网补全。`} />
           <CacheChoice checked={cacheSelection.packs} onChange={(value) => setCacheSelection((current) => ({ ...current, packs: value }))} title="已下载的预设词汇书" detail={`占用 ${formatBytes(cacheSizes?.packs ?? null)} · ${settings.installedLearningPacks.length} 个；清除后可重新下载。`} />
-          <CacheChoice checked={cacheSelection.lexicon} onChange={(value) => setCacheSelection((current) => ({ ...current, lexicon: value }))} title="离线词典包" detail={`占用 ${formatBytes(cacheSizes?.lexicon ?? null)} · 删除极速版/完整版，不影响联网查词。`} />
           <CacheChoice checked={cacheSelection.pwa} onChange={(value) => setCacheSelection((current) => ({ ...current, pwa: value }))} title="网页离线资源" detail={`占用 ${formatBytes(cacheSizes?.pwa ?? null)} · 当前页面刷新后会重新下载。`} />
         </div>
         {cacheMessage && <p className={cacheMessage.startsWith("清除失败") ? styles.inlineError : styles.cacheSuccess} role="status">{cacheMessage}</p>}
