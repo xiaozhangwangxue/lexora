@@ -1,7 +1,7 @@
 ; Lexora Windows installer. The postinstall entry is intentionally checked
 ; by default so users can launch Lexora as soon as setup finishes.
 #ifndef AppVersion
-  #define AppVersion "4.1.1"
+  #define AppVersion "4.2.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "build/windows/x64/runner/Release"
