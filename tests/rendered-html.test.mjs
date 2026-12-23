@@ -106,11 +106,11 @@ test("server-renders the installable full Lexora PWA", async () => {
   assert.equal(removedWeb.status, 404);
 });
 
-test("server-renders the unified installable Lexora Beta", async () => {
-  const response = await render("/app/beta");
+test("server-renders the unified installable Lexora Web App at /app", async () => {
+  const response = await render("/app");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /Lexora Beta/);
+  assert.match(html, /Lexora Web/);
   assert.match(html, /Lexora 主要功能/);
   assert.match(html, /查一个单词/);
   assert.match(html, /词汇书/);
@@ -118,11 +118,11 @@ test("server-renders the unified installable Lexora Beta", async () => {
   assert.match(html, /历史/);
   assert.match(html, /学习/);
   assert.match(html, /设置/);
-  assert.match(html, /beta-manifest\.webmanifest/);
+  assert.match(html, /manifest\.webmanifest/);
 
-  const stable = await render("/app");
-  assert.equal(stable.status, 200);
-  assert.match(await stable.text(), /Lexora Web/);
+  const removedBeta = await render("/app/beta");
+  assert.equal(removedBeta.status, 301);
+  assert.match(removedBeta.headers.get("location") ?? "", /\/app$/);
 });
 
 test("publishes robots, sitemap, and web app manifest", async () => {
@@ -136,7 +136,7 @@ test("publishes robots, sitemap, and web app manifest", async () => {
   assert.match(sitemapText, /guides\/word-to-pdf/);
   assert.match(sitemapText, /vocabulary-book-generator/);
   assert.match(sitemapText, /\/app/);
-  assert.match(sitemapText, /\/app\/beta/);
+  assert.doesNotMatch(sitemapText, /\/app\/beta/);
   assert.doesNotMatch(sitemapText, /\/web/);
 
   const manifestText = await readFile(

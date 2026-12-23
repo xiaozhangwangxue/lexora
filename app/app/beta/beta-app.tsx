@@ -6,7 +6,7 @@ import { FiBarChart2, FiBookOpen, FiClock, FiFileText, FiHome, FiMenu, FiRefresh
 import { LexoraWordmark } from "../../lexora-wordmark";
 import { LexoraWebApp } from "../lexora-web-app";
 import type { AppTab } from "../types";
-import betaReleaseManifest from "../../../public/beta-version.json";
+import releaseManifest from "../../../public/version.json";
 import { BetaProvider, useBetaStore } from "./store";
 import { Dashboard } from "./components/dashboard";
 import { FourStageStudyView } from "./components/four-stage-study-view";
@@ -74,13 +74,12 @@ function UnifiedLexora() {
 
   if (mobile && !installed) {
     return <main className={styles.installPage}><section className={styles.installCard}>
-      <span className={styles.betaPill}>完整功能学习 Beta</span>
+      <span className={styles.betaPill}>完整功能网页版</span>
       <LexoraWordmark className={styles.installLogo} />
-      <h1>先把 Lexora Beta 添加到主屏幕</h1>
-      <p>安装后可使用词典、词汇书、生成记录、历史、学习系统和全部设置。</p>
-      <ol><li><b>1</b><span>在浏览器菜单选择“添加到主屏幕”或“安装应用”</span></li><li><b>2</b><span>从主屏幕上的 Lexora Beta 图标启动</span></li></ol>
+      <h1>先把 Lexora 添加到主屏幕</h1>
+      <p>安装后可使用双语词典、词汇书、生成记录、历史、四阶段学习系统与账号同步。</p>
+      <ol><li><b>1</b><span>在浏览器菜单选择“添加到主屏幕”或“安装应用”</span></li><li><b>2</b><span>从主屏幕上的 Lexora 图标启动</span></li></ol>
       {prompt ? <button className={styles.primaryButton} onClick={async () => { await prompt.prompt(); if ((await prompt.userChoice).outcome === "accepted") setPrompt(null); }}>添加到主屏幕</button> : <p className={styles.installHint}>iPhone 请使用 Safari 的分享菜单；Android 请打开浏览器菜单。</p>}
-      <Link href="/app" className={styles.textLink}>返回稳定版 /app</Link>
     </section></main>;
   }
 
@@ -89,7 +88,7 @@ function UnifiedLexora() {
     <section className={`${styles.macWindow} ${sidebarExpanded ? styles.sidebarExpanded : styles.sidebarCompact}`}>
       <header className={styles.macTopBar}>
         <div className={styles.trafficLights} aria-label="macOS 窗口控制装饰"><i /><i /><i /></div>
-        <Link href="/" className={styles.unifiedBrand}><LexoraWordmark /><span>Beta</span></Link>
+        <Link href="/" className={styles.unifiedBrand}><LexoraWordmark /></Link>
         <div className={styles.localStatus}><i />本地数据</div>
       </header>
       <nav className={styles.mainTabs} aria-label="Lexora 主要功能">
@@ -100,7 +99,7 @@ function UnifiedLexora() {
       </nav>
       {error && <div className={styles.globalError} role="alert">{error}</div>}
       <div className={styles.unifiedContent}>
-        {stableTab ? <LexoraWebApp embedded activeTab={stableTab} onActiveTabChange={setMainTab} releaseLabel={`v${betaReleaseManifest.version}`} /> : <LearningWorkspace tab={learningTab} setTab={setLearningTab} />}
+        {stableTab ? <LexoraWebApp embedded activeTab={stableTab} onActiveTabChange={setMainTab} releaseLabel={`v${releaseManifest.version}`} /> : <LearningWorkspace tab={learningTab} setTab={setLearningTab} />}
       </div>
     </section>
   </main>;

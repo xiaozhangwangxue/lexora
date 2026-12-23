@@ -1191,6 +1191,12 @@ const worker = {
       });
     }
 
+    if (url.pathname === "/app/beta" || url.pathname.startsWith("/app/beta/")) {
+      const target = new URL("/app", url.origin);
+      if (url.search) target.search = url.search;
+      return Response.redirect(target.toString(), 301);
+    }
+
     if (url.pathname === "/version.json") {
       const manifest = await r2Response("version.json", false);
       if (manifest) return manifest;

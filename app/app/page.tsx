@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { LexoraWebApp } from "./lexora-web-app";
+import { BetaApp } from "./beta/beta-app";
 
 export const metadata: Metadata = {
-  title: "Lexora Web — 我的双语词汇书",
-  description: "搜索、整理英语单词和短语，并在云端生成适合阅读与打印的双语 PDF。",
+  title: "Lexora Web — 词典、个人词汇书与学习系统",
+  description: "在一个页面使用 Lexora 双语词典、个人词汇书生成、历史记录、账号中转同步与四阶段间隔重复学习系统。",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
@@ -14,5 +14,5 @@ export const metadata: Metadata = {
 };
 
 export default function AppPage() {
-  return <LexoraWebApp />;
+  return <BetaApp />;
 }

@@ -351,7 +351,6 @@ export default function Home() {
           </a>
           <div className="navLinks">
             <Link className="webAppNavButton" href="/app">{zh ? "网页版" : "Web app"}</Link>
-            <Link className="betaNavButton" href="/app/beta">{zh ? "学习 Beta" : "Learning Beta"}</Link>
             <a className="navSecondary" href="#features">{zh ? "核心功能" : "Features"}</a>
             <a className="navSecondary" href="#beta">{zh ? "四阶段学习" : "Learning"}</a>
             <Link className="navMid" href="/guides">{zh ? "使用指南" : "Guides"}</Link>
@@ -394,10 +393,7 @@ export default function Home() {
         {/* Moving Border + Glass CTA Row */}
         <div className="heroActions">
           <Link className="primaryButton movingBorderBtn" href="/app">
-            {zh ? "安装网页版" : "Install web app"} <span>↗</span>
-          </Link>
-          <Link className="betaHeroButton" href="/app/beta">
-            {zh ? "体验四阶段学习 Beta" : "Try 4-stage learning"} <span>β</span>
+            {zh ? "打开网页版" : "Open web app"} <span>↗</span>
           </Link>
           <a className="textButton" href="#download">{zh ? "下载全平台应用" : "Download app"} <span>↓</span></a>
           <a className="textButton" href="#demo">{zh ? "试试交互演示" : "Try live demo"} <span>↘</span></a>
@@ -713,11 +709,11 @@ export default function Home() {
       {/* Dedicated Interactive 4-Stage Learning & Beta Showcase */}
       <section className="betaRelease wrap" id="beta" data-reveal>
         <div className="betaReleaseIntro">
-          <p className="sectionLabel">Lexora {currentVersion} · {betaVersion}</p>
+          <p className="sectionLabel">Lexora {currentVersion}</p>
           <h2>{zh ? "从查词、整理，到真正记住。" : "From looking words up to truly remembering them."}</h2>
           <p>{zh ? "全新学习系统已将完整词典、个人词汇书、真人发音与四阶段间隔重复学习融为一体。点击右侧实时试玩四个学习阶段，或立即打开网页版开始背词。" : "The rebuilt learning experience unifies the dictionary, personal vocabulary books, studio pronunciation, and 4-stage spaced repetition. Try all four stages live on the right or launch the web app."}</p>
           <div className="betaReleaseActions">
-            <Link href="/app/beta">{zh ? "打开网页端学习" : "Open web learning"} <span>↗</span></Link>
+            <Link href="/app">{zh ? "打开网页版开始学习" : "Open web app"} <span>↗</span></Link>
             <button onClick={() => { setDownloadChannel("stable"); document.querySelector("#download")?.scrollIntoView({ behavior: "smooth" }); }}>{zh ? `下载 ${currentVersion} 正式版` : `Download ${currentVersion}`} <span>↓</span></button>
           </div>
           <div className="betaReleaseGrid betaReleaseGridCompact">

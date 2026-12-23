@@ -1,7 +1,7 @@
 {
   "name": "Lexora Web",
   "short_name": "Lexora",
-  "description": "集完整双语词典、个人词汇书、多格式导出和历史管理于一体。",
+  "description": "集完整双语词典、个人词汇书、四阶段学习系统、多格式导出与账号中转同步于一体。",
   "start_url": "/app?source=pwa",
   "id": "/app",
   "scope": "/",
