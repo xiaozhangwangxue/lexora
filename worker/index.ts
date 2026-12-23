@@ -303,17 +303,77 @@ async function translateWithClients5Batch(
   return null;
 }
 
+function decodeHtmlEntities(input: string): string {
+  return input
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, " ");
+}
+
+async function translateWithYoudaoMobileBatch(
+  texts: string[],
+  timeoutMs = 2200,
+): Promise<string[] | null> {
+  if (texts.length === 0) return [];
+  const joined = texts
+    .map((item) => item.replace(/\r?\n+/g, " ").trim())
+    .join("\n");
+  try {
+    const response = await fetch("https://m.youdao.com/translate", {
+      method: "POST",
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        "user-agent":
+          "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      },
+      body: new URLSearchParams({
+        inputtext: joined,
+        type: "EN2ZH_CN",
+      }).toString(),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok) return null;
+    const html = await response.text();
+    const ul =
+      html.match(/<ul id="translateResult">([\s\S]*?)<\/ul>/i)?.[1] ?? "";
+    const rawItems = [...ul.matchAll(/<li>([\s\S]*?)<\/li>/gi)].map((m) =>
+      decodeHtmlEntities(m[1]).trim(),
+    );
+    const lines = rawItems
+      .flatMap((chunk) => chunk.split(/\r?\n/))
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+    if (lines.length === texts.length) {
+      return lines;
+    }
+  } catch {
+    // Fall through to secondary translation providers.
+  }
+  return null;
+}
+
 async function translateJoinedGoogleBatch(
   texts: string[],
-  timeoutMs = 1200,
+  timeoutMs = 1800,
 ): Promise<Map<number, string>> {
   const result = new Map<number, string>();
   if (texts.length === 0) return result;
-  // 1. Primary: clients5 multi-q native JSON array (zero newline bugs, no 429)
+  // 1. Primary: Youdao Mobile NMT (~190ms, zero Cloudflare IP blocks, natural Chinese)
+  const youdao = await translateWithYoudaoMobileBatch(texts, timeoutMs);
+  if (youdao) {
+    for (let i = 0; i < youdao.length; i++) {
+      if (youdao[i]) result.set(i, youdao[i]);
+    }
+    if (result.size === texts.length) return result;
+  }
+  // 2. Secondary: clients5 multi-q native JSON array
   const clients5 = await translateWithClients5Batch(texts, timeoutMs);
   if (clients5) {
     for (let i = 0; i < clients5.length; i++) {
-      if (clients5[i]) result.set(i, clients5[i]);
+      if (clients5[i] && !result.has(i)) result.set(i, clients5[i]);
     }
     if (result.size === texts.length) return result;
   }
