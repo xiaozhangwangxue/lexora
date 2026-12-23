@@ -44,9 +44,16 @@ Lexora 现已在原有查词、词汇书生成与文档阅读能力之外，加�
 
 移动浏览器会先引导用户把 Beta 添加到主屏幕，以获得独立、稳定的学习体验。Beta 不会覆盖稳定版数据，也不会把旧单词自动标记为已掌握。
 
-## Lexora 4.1.1 更新说明
+## Lexora 4.2.0 更新说明
 
 <!-- release-notes:zh:start -->
+
+### 4.2.0 正式版：账号中转同步、句翻修复与统一网页端
+
+- 新增账号密码系统（手机号或邮箱 + 不可重复昵称 + PBKDF2-SHA256 密码哈希），账户信息保存在 R2，学习进度零写入 R2，仅经服务器 15 分钟瞬态中转并在对端拉取确认后立即清除。
+- 修复句子翻译提示“翻译暂不可用”问题：/api/translate/batch 升级为有道移动端 NMT 主通道，稳定返回高质量中文翻译。
+- 移除 Flutter 与 Web 端离线词库下载、激活与缓存清理功能，精简设置页。
+- 移除 /app/beta，将完整四阶段学习系统与双语词典直接合并到 /app，旧 /app/beta 入口自动 301 重定向。
 
 ### 4.1.1 正式版：1 秒内全链路查词与大陆网络提速
 
@@ -199,10 +206,10 @@ Lexora 现已在原有查词、词汇书生成与文档阅读能力之外，加�
 | 平台 | 安装包 | 系统要求 | 下载 |
 | --- | --- | --- | --- |
 | iOS / iPadOS Beta | 未签名 IPA（需自行签名） | iOS / iPadOS 15+ | [官网 Beta 下载](https://lexora.12323456.xyz/#download) |
-| Android | APK | Android 8.0+ | [官网下载](https://lexora.12323456.xyz/downloads/lexora-android-v4.1.1.apk) |
-| macOS | 拖动安装 DMG | macOS 12+ | [官网下载](https://lexora.12323456.xyz/downloads/lexora-macos-v4.1.1.dmg) |
-| Windows | 安装程序 EXE（默认安装后启动） | Windows 10 / 11 | [官网下载](https://lexora.12323456.xyz/downloads/lexora-windows-v4.1.1-setup.exe) |
-| Linux | tar.gz | 64 位 Linux | [官网下载](https://lexora.12323456.xyz/downloads/lexora-linux-v4.1.1.tar.gz) |
+| Android | APK | Android 8.0+ | [官网下载](https://lexora.12323456.xyz/downloads/lexora-android-v4.2.0.apk) |
+| macOS | 拖动安装 DMG | macOS 12+ | [官网下载](https://lexora.12323456.xyz/downloads/lexora-macos-v4.2.0.dmg) |
+| Windows | 安装程序 EXE（默认安装后启动） | Windows 10 / 11 | [官网下载](https://lexora.12323456.xyz/downloads/lexora-windows-v4.2.0-setup.exe) |
+| Linux | tar.gz | 64 位 Linux | [官网下载](https://lexora.12323456.xyz/downloads/lexora-linux-v4.2.0.tar.gz) |
 
 <details>
 <summary><strong>首次安装被系统拦截怎么办？</strong></summary>
@@ -218,7 +225,7 @@ Lexora 现已在原有查词、词汇书生成与文档阅读能力之外，加�
 > [!IMPORTANT]
 > Android v0.2.0 使用了临时构建签名，旧私钥无法恢复，因此升级到采用稳定签名的 v0.3.0 时需要先卸载旧版再安装一次。自 v0.3.0 起，后续版本继续使用同一发布签名，可直接覆盖更新。请先按需导出旧版中的 PDF。
 
-所有发行文件名都包含版本号，例如 `lexora-android-v4.1.1.apk`。官网的“历史版本”中继续提供 3.2.5 和 3.1.0，不会从 R2 删除。应用内更新优先使用 Cloudflare R2，并在打开安装包前校验下载完整性与 SHA-256。
+所有发行文件名都包含版本号，例如 `lexora-android-v4.2.0.apk`。官网的“历史版本”中继续提供 3.2.5 和 3.1.0，不会从 R2 删除。应用内更新优先使用 Cloudflare R2，并在打开安装包前校验下载完整性与 SHA-256。
 
 ## 三步生成词汇书
 

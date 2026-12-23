@@ -1,36 +1,45 @@
 {
-  "version": "4.1.1",
-  "build": 35,
+  "version": "4.2.0",
+  "build": 36,
   "releaseNotes": {
     "zh": [
-      "重构查词与中文翻译全链路，单次请求内联返回全部中英释义、例句与同义词，冷查词全面进入 1 秒内（热缓存 ~100ms）。",
-      "深度优化中国大陆网络环境：客户端新增国内有道双语 CDN 直连竞速（35–100ms 出全套中英释义与双语例句），境外自动回退 Cloudflare 边缘。",
-      "Web PWA（/app、/app/beta）新增挂载 TLS 预热与输入联想前 2 词静默预取，彻底消除二次翻译请求往返。",
-      "全新重做宣传官网视觉与交互动效（极光、流光边框、3D 指针微倾、四阶段实时试玩与六宫格全功能展示）。"
+      "新增账号密码与跨设备学习进度中转同步：支持手机号/邮箱、全局唯一昵称与密码注册登录；R2 仅保存账户信息，学习进度通过服务器瞬态中转（拉取确认即清除，零留存）。",
+      "修复句子翻译偶发“翻译暂不可用”问题：升级 /api/translate/batch 主通道为有道移动端 NMT，中英句翻稳定且高可用。",
+      "全面移除全端离线词库功能，精简设置项与查词路径。",
+      "去掉独立 /app/beta 网页端，将完整双语词典、词汇书与四阶段学习系统直接统一至 /app（旧 /app/beta 自动 301 跳转）。"
     ],
     "en": [
-      "Rebuilt the word lookup and Chinese translation pipeline to return all bilingual definitions, examples, and synonyms in a single round trip (<1s cold, ~100ms warm).",
-      "Optimized for Mainland China networks: native clients race the domestic Youdao bilingual CDN (35–100ms) alongside the Cloudflare edge aggregator.",
-      "Web PWAs (/app, /app/beta) add mount-time TLS warmup and silent prefetching for top search suggestions, eliminating secondary translation round trips.",
-      "Redesigned the promotional website with aurora, border-beam, 3D spotlight tilt, live 4-stage learning preview, and a full 6-card feature showcase."
+      "Added account registration/login (phone or email, unique nickname, salted PBKDF2 password) with transient server-relayed progress sync; R2 stores only account records, never learning progress.",
+      "Fixed sentence translation showing 'unavailable' by switching /api/translate/batch primary engine to Youdao Mobile NMT with multi-tier fallback.",
+      "Removed offline lexicon features across Flutter, Web, and website.",
+      "Unified the full dictionary, vocabulary book, and 4-stage learning workspace directly into /app and retired /app/beta (301 redirect)."
     ]
   },
   "inAppReleaseNotes": {
     "zh": [
-      "查词与中文翻译全面提速至 1 秒内，单次请求返回完整中英释义、例句与同义词。",
-      "中国大陆网络直连竞速优化：国内无需代理即可 35–100ms 秒出中英释义与双语例句。",
-      "边缘分片词库新增内存缓存，热查词低至 100ms 左右。",
-      "修复多端界面细节并同步升级官网与 PWA 交互动效。"
+      "新增账号密码登录与跨设备学习进度中转同步（R2 仅存账户信息，进度仅服务器中转）。",
+      "修复句子翻译提示“翻译暂不可用”问题，稳定输出自然中文翻译。",
+      "移除离线词库相关功能，界面更清爽轻量。",
+      "网页端全面统一至 /app，直接集成查词、词汇书与四阶段学习系统。"
     ],
     "en": [
-      "Word lookup and Chinese translation now finish in under 1 second in a single round trip.",
-      "Added Mainland China domestic bilingual CDN racing (35–100ms) with seamless Cloudflare edge fallback.",
-      "Added in-memory edge shard caching for ~100ms warm lookups.",
-      "Includes UI layout refinements and updated website/PWA motion choreography."
+      "Added account login and server-relayed learning progress sync across devices (R2 stores accounts only).",
+      "Fixed sentence translation failures with reliable Chinese NMT output.",
+      "Removed offline lexicon features for a cleaner experience.",
+      "Unified the full web app directly at /app and retired /app/beta."
     ]
   },
   "releaseNoteSections": {
     "zh": [
+      {
+        "title": "4.2.0 正式版：账号中转同步、句翻修复与统一网页端",
+        "items": [
+          "新增账号密码系统（手机号或邮箱 + 不可重复昵称 + PBKDF2-SHA256 密码哈希），账户信息保存在 R2，学习进度零写入 R2，仅经服务器 15 分钟瞬态中转并在对端拉取确认后立即清除。",
+          "修复句子翻译提示“翻译暂不可用”问题：/api/translate/batch 升级为有道移动端 NMT 主通道，稳定返回高质量中文翻译。",
+          "移除 Flutter 与 Web 端离线词库下载、激活与缓存清理功能，精简设置页。",
+          "移除 /app/beta，将完整四阶段学习系统与双语词典直接合并到 /app，旧 /app/beta 入口自动 301 重定向。"
+        ]
+      },
       {
         "title": "4.1.1 正式版：1 秒内全链路查词与大陆网络提速",
         "items": [
@@ -169,6 +178,15 @@
     ],
     "en": [
       {
+        "title": "4.2.0 Stable: Account Sync Relay, Sentence Translation Fix & Unified /app",
+        "items": [
+          "Added account registration and login (phone or email, globally unique nickname, PBKDF2-SHA256 salted password). R2 stores only account records; learning progress is never stored in R2 and is relayed transiently (15-min TTL, deleted immediately on ack).",
+          "Fixed sentence translation showing 'unavailable' by switching /api/translate/batch primary engine to Youdao Mobile NMT with multi-tier fallback.",
+          "Removed offline lexicon download, activation, and cache management across Flutter and Web.",
+          "Retired /app/beta (301 redirect to /app) and unified the full dictionary, vocabulary book, and 4-stage learning workspace directly into /app."
+        ]
+      },
+      {
         "title": "4.1.1 Stable: Sub-Second Bilingual Lookup & Mainland China Speedups",
         "items": [
           "Rebuilt /api/dictionary/full into a single-hop bilingual aggregator returning inline Chinese definitions, examples, and synonyms without a second /api/translate/batch round trip.",
@@ -306,52 +324,52 @@
     ]
   },
   "downloads": {
-    "android": "/downloads/lexora-android-v4.1.1.apk",
-    "macos": "/downloads/lexora-macos-v4.1.1.dmg",
-    "windows": "/downloads/lexora-windows-v4.1.1-setup.exe",
-    "linux": "/downloads/lexora-linux-v4.1.1.tar.gz"
+    "android": "/downloads/lexora-android-v4.2.0.apk",
+    "macos": "/downloads/lexora-macos-v4.2.0.dmg",
+    "windows": "/downloads/lexora-windows-v4.2.0-setup.exe",
+    "linux": "/downloads/lexora-linux-v4.2.0.tar.gz"
   },
   "verifiedDownloads": {
     "android": {
-      "filename": "lexora-android-v4.1.1.apk",
-      "url": "/updates/lexora-android-v4.1.1.apk",
+      "filename": "lexora-android-v4.2.0.apk",
+      "url": "/updates/lexora-android-v4.2.0.apk",
       "sources": [
-        "/updates/lexora-android-v4.1.1.apk",
-        "https://lexora-official.xiaozhangwangxue.workers.dev/updates/lexora-android-v4.1.1.apk",
-        "https://github.com/xiaozhangwangxue/lexora/releases/download/v4.1.1/lexora-android-v4.1.1.apk"
+        "/updates/lexora-android-v4.2.0.apk",
+        "https://lexora-official.xiaozhangwangxue.workers.dev/updates/lexora-android-v4.2.0.apk",
+        "https://github.com/xiaozhangwangxue/lexora/releases/download/v4.2.0/lexora-android-v4.2.0.apk"
       ],
       "sha256": "ec336ff8ea9ae98ca044736aa94bd0bbaf8017f5c73a44b2e5aa05bd84e1779b",
       "size": 112830822
     },
     "macos": {
-      "filename": "lexora-macos-v4.1.1.dmg",
-      "url": "/updates/lexora-macos-v4.1.1.dmg",
+      "filename": "lexora-macos-v4.2.0.dmg",
+      "url": "/updates/lexora-macos-v4.2.0.dmg",
       "sources": [
-        "/updates/lexora-macos-v4.1.1.dmg",
-        "https://lexora-official.xiaozhangwangxue.workers.dev/updates/lexora-macos-v4.1.1.dmg",
-        "https://github.com/xiaozhangwangxue/lexora/releases/download/v4.1.1/lexora-macos-v4.1.1.dmg"
+        "/updates/lexora-macos-v4.2.0.dmg",
+        "https://lexora-official.xiaozhangwangxue.workers.dev/updates/lexora-macos-v4.2.0.dmg",
+        "https://github.com/xiaozhangwangxue/lexora/releases/download/v4.2.0/lexora-macos-v4.2.0.dmg"
       ],
       "sha256": "0d667176c475db2ff50ffc13ab49062c0023223f02b51ede3c990c5977d7125c",
       "size": 58743971
     },
     "windows": {
-      "filename": "lexora-windows-v4.1.1-setup.exe",
-      "url": "/updates/lexora-windows-v4.1.1-setup.exe",
+      "filename": "lexora-windows-v4.2.0-setup.exe",
+      "url": "/updates/lexora-windows-v4.2.0-setup.exe",
       "sources": [
-        "/updates/lexora-windows-v4.1.1-setup.exe",
-        "https://lexora-official.xiaozhangwangxue.workers.dev/updates/lexora-windows-v4.1.1-setup.exe",
-        "https://github.com/xiaozhangwangxue/lexora/releases/download/v4.1.1/lexora-windows-v4.1.1-setup.exe"
+        "/updates/lexora-windows-v4.2.0-setup.exe",
+        "https://lexora-official.xiaozhangwangxue.workers.dev/updates/lexora-windows-v4.2.0-setup.exe",
+        "https://github.com/xiaozhangwangxue/lexora/releases/download/v4.2.0/lexora-windows-v4.2.0-setup.exe"
       ],
       "sha256": "3587d89288d7ed6245634af93f9167e64df1196619aef94361b9f9b955147b57",
       "size": 29409069
     },
     "linux": {
-      "filename": "lexora-linux-v4.1.1.tar.gz",
-      "url": "/updates/lexora-linux-v4.1.1.tar.gz",
+      "filename": "lexora-linux-v4.2.0.tar.gz",
+      "url": "/updates/lexora-linux-v4.2.0.tar.gz",
       "sources": [
-        "/updates/lexora-linux-v4.1.1.tar.gz",
-        "https://lexora-official.xiaozhangwangxue.workers.dev/updates/lexora-linux-v4.1.1.tar.gz",
-        "https://github.com/xiaozhangwangxue/lexora/releases/download/v4.1.1/lexora-linux-v4.1.1.tar.gz"
+        "/updates/lexora-linux-v4.2.0.tar.gz",
+        "https://lexora-official.xiaozhangwangxue.workers.dev/updates/lexora-linux-v4.2.0.tar.gz",
+        "https://github.com/xiaozhangwangxue/lexora/releases/download/v4.2.0/lexora-linux-v4.2.0.tar.gz"
       ],
       "sha256": "81c776efaa82471bf782e626ec2f9e383eb6dd9165f2a77cb220a8aab8147b1d",
       "size": 35843599
