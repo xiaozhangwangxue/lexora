@@ -338,8 +338,8 @@
         "https://lexora-official.xiaozhangwangxue.workers.dev/updates/lexora-android-v4.2.0.apk",
         "https://github.com/xiaozhangwangxue/lexora/releases/download/v4.2.0/lexora-android-v4.2.0.apk"
       ],
-      "sha256": "ec336ff8ea9ae98ca044736aa94bd0bbaf8017f5c73a44b2e5aa05bd84e1779b",
-      "size": 112830822
+      "sha256": "c0b88a5a094772cc65c6583e21321ba23e779670db6ab6425c8f2389d88f39cb",
+      "size": 112546866
     },
     "macos": {
       "filename": "lexora-macos-v4.2.0.dmg",
@@ -349,8 +349,8 @@
         "https://lexora-official.xiaozhangwangxue.workers.dev/updates/lexora-macos-v4.2.0.dmg",
         "https://github.com/xiaozhangwangxue/lexora/releases/download/v4.2.0/lexora-macos-v4.2.0.dmg"
       ],
-      "sha256": "0d667176c475db2ff50ffc13ab49062c0023223f02b51ede3c990c5977d7125c",
-      "size": 58743971
+      "sha256": "84d8ac7d0eb97cd99626d3e7aeb6932bd23834841a6f206ba4914dd60544c4a0",
+      "size": 58700789
     },
     "windows": {
       "filename": "lexora-windows-v4.2.0-setup.exe",
@@ -360,8 +360,8 @@
         "https://lexora-official.xiaozhangwangxue.workers.dev/updates/lexora-windows-v4.2.0-setup.exe",
         "https://github.com/xiaozhangwangxue/lexora/releases/download/v4.2.0/lexora-windows-v4.2.0-setup.exe"
       ],
-      "sha256": "3587d89288d7ed6245634af93f9167e64df1196619aef94361b9f9b955147b57",
-      "size": 29409069
+      "sha256": "4fd5a546cbd656750a624cfa1f46791cf66040e029c214521a66e635821fe14d",
+      "size": 29418150
     },
     "linux": {
       "filename": "lexora-linux-v4.2.0.tar.gz",
@@ -371,8 +371,8 @@
         "https://lexora-official.xiaozhangwangxue.workers.dev/updates/lexora-linux-v4.2.0.tar.gz",
         "https://github.com/xiaozhangwangxue/lexora/releases/download/v4.2.0/lexora-linux-v4.2.0.tar.gz"
       ],
-      "sha256": "81c776efaa82471bf782e626ec2f9e383eb6dd9165f2a77cb220a8aab8147b1d",
-      "size": 35843599
+      "sha256": "f4642c75fb2f7fe172417b0812b2771e20e73875bb9976914d382f44a7339d37",
+      "size": 35842400
     }
   },
   "historicalDownloads": [
